@@ -1,0 +1,132 @@
+const { JSDOM } = require("jsdom");
+const fs = require("fs");
+const src = fs.readFileSync(require("path").join(__dirname, "../../custom_components/valve_watch/frontend/valve-watch-card.js"), "utf8");
+
+let fails = 0;
+const ck = (name, cond) => { console.log((cond ? "ok   " : "FAIL ") + name); if (!cond) fails++; };
+
+function makeWindow() {
+  const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", pretendToBeVisual: true });
+  const w = dom.window;
+  w.eval(src);
+  return w;
+}
+
+const NOW = Date.now();
+const room = (o) => ({
+  key: "k", name: "Raum", climate: "climate.x", valve_entity: "sensor.v_" + (o.key || "k"), hidden_entity: "binary_sensor.h_" + (o.key || "k"),
+  available: true, mode: "heat", action: "idle", source: "idle", setpoint: 21, current: 19.5, pct: 15, open_deg: 30, close_deg: 85,
+  heating: true, hidden: true, window_open: null, battery: null,
+  heat_min: { day: 125, week: 400, month: 900 }, hidden_min: { day: 90, week: 200, month: 300 }, warnings: [], warning_since: {}, ...o,
+});
+const rooms = [
+  room({ key: "buro", name: "Büro" }),
+  room({ key: "flur", name: "Flur", action: "heating", source: "heating", pct: 40, hidden: false, current: 18.2 }),
+  room({ key: "kueche", name: "Küche", pct: 0, heating: false, hidden: false, open_deg: 0, close_deg: 100, warnings: ["battery_low"], warning_since: { battery_low: new Date(NOW - 95 * 60000).toISOString() }, battery: 12 }),
+];
+const hass = (lang = "de", withRooms = rooms) => ({
+  language: lang, themes: { darkMode: false },
+  states: { "sensor.valve_watch_heating_rooms": { state: "2", attributes: { valve_watch: true, total_rooms: 3, hidden_rooms: 1, rooms: withRooms } } },
+  callWS: async (msg) => {
+    ck("history WS type", msg.type === "history/history_during_period");
+    const t0 = NOW - 24 * 3600 * 1000;
+    return {
+      "sensor.v_buro": [{ s: "0", lu: t0 / 1000 }, { s: "15", lu: (NOW - 6 * 3600e3) / 1000 }],
+      "binary_sensor.h_buro": [{ s: "off", lu: t0 / 1000 }, { s: "on", lu: (NOW - 6 * 3600e3) / 1000 }],
+      "sensor.v_flur": [{ s: "0", lu: t0 / 1000 }, { s: "40", lu: (NOW - 3 * 3600e3) / 1000 }, { s: "0", lu: (NOW - 1 * 3600e3) / 1000 }],
+      "binary_sensor.h_flur": [{ s: "off", lu: t0 / 1000 }],
+    };
+  },
+});
+
+(async () => {
+  // ---- pure functions
+  const w0 = makeWindow();
+  const Card = w0.customElements.get("valve-watch-card");
+  const start = 0, end = 4000, n = 4;
+  const b = Card.buckets(
+    [{ t: 0, v: "0" }, { t: 1500, v: "50" }, { t: 3000, v: "unavailable" }],
+    [{ t: 0, v: "off" }, { t: 1500, v: "on" }],
+    start, end, n
+  );
+  ck("bucket 0 avg 0", b[0].avg === 0);
+  ck("bucket 1 half/half = 25", Math.abs(b[1].avg - 25) < 1e-9);
+  ck("bucket 2 avg 50 & hidden", b[2].avg === 50 && b[2].hidden === true);
+  ck("bucket 3 unavailable = no data", b[3].avg === null);
+  ck("parse minimal history", Card.parseHistory({ a: [{ s: "1", lu: 10 }, { state: "2", last_updated: "2026-01-01T00:00:00Z" }] }).a.length === 2);
+  ck("window customCards", w0.customCards.some((c) => c.type === "valve-watch-card"));
+
+  // ---- DE render
+  const w = makeWindow();
+  const card = w.document.createElement("valve-watch-card");
+  w.document.body.appendChild(card);
+  card.setConfig({ type: "custom:valve-watch-card" });
+  card.hass = hass("de");
+  await new Promise((r) => setTimeout(r, 50));
+  const q = (s) => card.shadowRoot.querySelector(s);
+  const qa = (s) => [...card.shadowRoot.querySelectorAll(s)];
+  const text = card.shadowRoot.textContent;
+  ck("title", q("h2").textContent === "Valve Watch");
+  ck("chip: 2 von 3 heizen", text.includes("2 von 3 heizen"));
+  ck("chip: 1 unbemerkt", text.includes("1 unbemerkt"));
+  ck("chip: 1 Warnung", text.includes("1 Warnung"));
+  ck("3 rooms", qa(".room").length === 3);
+  ck("hidden label", text.includes("Heizt trotz Leerlauf") && text.includes("Ventil 15 % offen"));
+  ck("hidden room bar violet class", qa(".room")[0].querySelector(".bar").classList.contains("hidden"));
+  ck("flur bar width 40%", qa(".room")[1].querySelector(".bar i").style.width === "40%");
+  ck("temps formatted de", qa(".temps")[0].textContent.includes("19,5 → 21 °C"));
+  ck("warn mark only kueche", qa(".warnmark").length === 1);
+  ck("strips rendered (history)", qa(".strip").length >= 2 && qa(".strip b").length === 48 * qa(".strip").length);
+  ck("hidden bars violet in buro", qa(".room")[0].querySelectorAll(".strip b.hid").length > 0);
+  ck("flur has heat bars, no hidden", qa(".room")[1].querySelectorAll(".strip b.heat").length > 0 && qa(".room")[1].querySelectorAll(".strip b.hid").length === 0);
+  ck("kueche no history -> no strip", qa(".room")[2].querySelector(".strip") === null);
+  ck("tooltip data present", qa(".strip b")[0].dataset.tip.includes("–"));
+
+  // expand
+  qa(".head")[0].click();
+  ck("expanded", qa(".room")[0].classList.contains("open") && qa(".head")[0].getAttribute("aria-expanded") === "true");
+  const d = qa(".room")[0].querySelector(".detail").textContent;
+  ck("detail: source 100 - closing", d.includes("100 − Schließwinkel (85 %)"));
+  ck("detail: heating time", d.includes("heute 2 h 5 min") && d.includes("Woche 6 h 40 min"));
+  ck("detail: hidden today 1 h 30", d.includes("1 h 30 min"));
+  qa(".head")[2].click();
+  const dk = qa(".room")[2].querySelector(".detail").textContent;
+  ck("warning text + since", dk.includes("Batterie fast leer") && dk.includes("seit 1 h 35 min"));
+  ck("battery row", dk.includes("12 %"));
+
+  // sort by valve
+  card.setConfig({ type: "x", sort: "valve" });
+  card.hass = hass("de");
+  ck("sorted by valve: Flur first", qa(".name")[0].textContent.startsWith("Flur"));
+
+  // EN + dark + timeline off
+  const card2 = w.document.createElement("valve-watch-card");
+  w.document.body.appendChild(card2);
+  card2.setConfig({ type: "x", show_timeline: false, title: "Radiators" });
+  const h = hass("en"); h.themes.darkMode = true;
+  card2.hass = h;
+  const t2 = card2.shadowRoot.textContent;
+  ck("EN strings", t2.includes("2 of 3 heating") && t2.includes("1 hidden") && t2.includes("Heating while idle") && t2.includes("Radiators"));
+  ck("dark attr", card2.hasAttribute("dark"));
+  ck("no strips when disabled", card2.shadowRoot.querySelectorAll(".strip").length === 0);
+
+  // no entity
+  const card3 = w.document.createElement("valve-watch-card");
+  card3.setConfig({ type: "x" });
+  card3.hass = { language: "de", themes: {}, states: {}, callWS: async () => ({}) };
+  ck("no entity message", card3.shadowRoot.textContent.includes("Valve Watch nicht gefunden"));
+
+  // XSS safety
+  const card4 = w.document.createElement("valve-watch-card");
+  card4.setConfig({ type: "x", show_timeline: false });
+  card4.hass = hass("de", [room({ name: '<img src=x onerror=alert(1)>' })]);
+  ck("names are escaped", card4.shadowRoot.querySelector("img") === null);
+
+  // unchanged hass does not rerender
+  const before = card.shadowRoot.querySelector("ha-card");
+  card.hass = hass("de");
+  ck("same data -> no re-render", card.shadowRoot.querySelector("ha-card") === before);
+
+  console.log(fails ? `\n${fails} FEHLER` : "\nALLE OK");
+  process.exit(fails ? 1 : 0);
+})();

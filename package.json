@@ -1,0 +1,7 @@
+{
+  "name": "valve-watch",
+  "private": true,
+  "description": "Tests for the Valve Watch dashboard card",
+  "scripts": { "test": "node tests/frontend/card.test.js" },
+  "devDependencies": { "jsdom": "^26.0.0" }
+}

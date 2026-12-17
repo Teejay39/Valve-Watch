@@ -1,0 +1,18 @@
+{
+  "domain": "valve_watch",
+  "name": "Valve Watch",
+  "after_dependencies": [
+    "http",
+    "frontend",
+    "recorder",
+    "history"
+  ],
+  "codeowners": [],
+  "config_flow": true,
+  "documentation": "https://github.com/Teejay39/Valve-Watch",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Teejay39/Valve-Watch/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

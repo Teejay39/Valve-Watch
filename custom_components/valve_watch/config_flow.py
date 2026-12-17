@@ -1,0 +1,270 @@
+"""Config flow for Valve Watch."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.selector import (
+    EntitySelector,
+    EntitySelectorConfig,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    TextSelector,
+)
+
+from .const import (
+    CONF_BATTERY,
+    CONF_CLIMATE,
+    CONF_CLIMATES,
+    CONF_CLOSE,
+    CONF_NAME,
+    CONF_OPEN,
+    CONF_ROOMS,
+    CONF_WINDOW,
+    DEFAULT_OPTIONS,
+    DOMAIN,
+    OPT_BATTERY_LOW,
+    OPT_MIN_PCT,
+    OPT_NO_RISE_DELTA,
+    OPT_NO_RISE_HOURS,
+    OPT_STUCK_MINUTES,
+    OPT_WINDOW_MINUTES,
+)
+
+# Words that identify the two valve entities of a Sonoff TRVZB (ZHA and Zigbee2MQTT,
+# English and German names). Compared after removing accents.
+OPEN_HINTS = ("valve_opening_degree", "opening_degree", "ventiloffnungswinkel", "offnungswinkel")
+CLOSE_HINTS = ("valve_closing_degree", "closing_degree", "ventilschliesswinkel", "schliesswinkel")
+
+
+def _plain(text: str | None) -> str:
+    """Lower-case text without accents, ß -> ss."""
+    if not text:
+        return ""
+    text = text.lower().replace("ß", "ss")
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+
+
+def detect_entities(hass: HomeAssistant, climate_id: str) -> dict[str, str]:
+    """Find the valve numbers and the battery sensor that belong to a thermostat."""
+    registry = er.async_get(hass)
+    found: dict[str, str] = {}
+
+    entry = registry.async_get(climate_id)
+    if entry is not None and entry.device_id:
+        for other in er.async_entries_for_device(registry, entry.device_id):
+            if other.domain == "number":
+                text = " ".join(
+                    _plain(part) for part in (other.entity_id, other.translation_key, other.original_name)
+                )
+                if CONF_OPEN not in found and any(h in text for h in OPEN_HINTS):
+                    found[CONF_OPEN] = other.entity_id
+                elif CONF_CLOSE not in found and any(h in text for h in CLOSE_HINTS):
+                    found[CONF_CLOSE] = other.entity_id
+            elif other.domain == "sensor" and CONF_BATTERY not in found:
+                if (other.device_class or other.original_device_class) == "battery":
+                    found[CONF_BATTERY] = other.entity_id
+
+    # Fallback: naming convention number.<room>_<name>
+    base = climate_id.split(".", 1)[1].removesuffix("_thermostat")
+    for conf, suffixes in (
+        (CONF_OPEN, ("ventiloffnungswinkel", "valve_opening_degree")),
+        (CONF_CLOSE, ("ventilschliesswinkel", "valve_closing_degree")),
+    ):
+        if conf in found:
+            continue
+        for suffix in suffixes:
+            candidate = f"number.{base}_{suffix}"
+            if registry.async_get(candidate) is not None or hass.states.get(candidate) is not None:
+                found[conf] = candidate
+                break
+    return found
+
+
+def default_room_name(hass: HomeAssistant, climate_id: str) -> str:
+    """Friendly room name derived from the thermostat name."""
+    state = hass.states.get(climate_id)
+    name = (state.attributes.get("friendly_name") if state else None) or climate_id.split(".", 1)[1]
+    name = re.sub(r"[\s_]*thermostat[\s_]*$", "", name, flags=re.IGNORECASE).strip()
+    return name or climate_id
+
+
+class _RoomsFlowMixin:
+    """Steps shared by the config flow and the options flow: pick the rooms."""
+
+    hass: HomeAssistant
+    _rooms: list[dict[str, Any]]
+    _climates: list[str]
+    _index: int
+    _existing: dict[str, dict[str, Any]]
+
+    def _init_rooms(self, existing: list[dict[str, Any]] | None = None) -> None:
+        self._rooms = []
+        self._climates = []
+        self._index = 0
+        self._existing = {r[CONF_CLIMATE]: r for r in (existing or [])}
+
+    async def _async_rooms_done(self) -> ConfigFlowResult:  # pragma: no cover - abstract
+        raise NotImplementedError
+
+    async def async_step_rooms_select(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Choose the thermostats."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            climates = list(user_input.get(CONF_CLIMATES) or [])
+            if not climates:
+                errors["base"] = "no_rooms"
+            else:
+                self._climates = climates
+                self._rooms = []
+                self._index = 0
+                return await self.async_step_room()
+        suggested = list(self._existing)
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="rooms_select",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_CLIMATES, description={"suggested_value": suggested}): EntitySelector(
+                        EntitySelectorConfig(domain="climate", multiple=True)
+                    )
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_room(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Details of one room."""
+        climate_id = self._climates[self._index]
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            if user_input[CONF_OPEN] == user_input[CONF_CLOSE]:
+                errors["base"] = "same_entity"
+            else:
+                room = {
+                    CONF_CLIMATE: climate_id,
+                    CONF_NAME: user_input[CONF_NAME].strip() or default_room_name(self.hass, climate_id),
+                    CONF_OPEN: user_input[CONF_OPEN],
+                    CONF_CLOSE: user_input[CONF_CLOSE],
+                }
+                if user_input.get(CONF_WINDOW):
+                    room[CONF_WINDOW] = user_input[CONF_WINDOW]
+                if user_input.get(CONF_BATTERY):
+                    room[CONF_BATTERY] = user_input[CONF_BATTERY]
+                self._rooms.append(room)
+                self._index += 1
+                if self._index >= len(self._climates):
+                    return await self._async_rooms_done()
+                return await self.async_step_room()
+
+        previous = self._existing.get(climate_id, {})
+        detected = detect_entities(self.hass, climate_id)
+        values = user_input or {
+            CONF_NAME: previous.get(CONF_NAME) or default_room_name(self.hass, climate_id),
+            CONF_OPEN: previous.get(CONF_OPEN) or detected.get(CONF_OPEN),
+            CONF_CLOSE: previous.get(CONF_CLOSE) or detected.get(CONF_CLOSE),
+            CONF_WINDOW: previous.get(CONF_WINDOW),
+            CONF_BATTERY: previous.get(CONF_BATTERY) or detected.get(CONF_BATTERY),
+        }
+
+        def suggest(key: str) -> dict[str, Any]:
+            value = values.get(key)
+            return {"suggested_value": value} if value else {}
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME, description=suggest(CONF_NAME)): TextSelector(),
+                vol.Required(CONF_OPEN, description=suggest(CONF_OPEN)): EntitySelector(
+                    EntitySelectorConfig(domain="number")
+                ),
+                vol.Required(CONF_CLOSE, description=suggest(CONF_CLOSE)): EntitySelector(
+                    EntitySelectorConfig(domain="number")
+                ),
+                vol.Optional(CONF_WINDOW, description=suggest(CONF_WINDOW)): EntitySelector(
+                    EntitySelectorConfig(domain="binary_sensor")
+                ),
+                vol.Optional(CONF_BATTERY, description=suggest(CONF_BATTERY)): EntitySelector(
+                    EntitySelectorConfig(domain="sensor", device_class="battery")
+                ),
+            }
+        )
+        return self.async_show_form(  # type: ignore[attr-defined]
+            step_id="room",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={
+                "climate": climate_id,
+                "progress": f"{self._index + 1}/{len(self._climates)}",
+            },
+        )
+
+
+class ValveWatchConfigFlow(_RoomsFlowMixin, ConfigFlow, domain=DOMAIN):
+    """Set up Valve Watch."""
+
+    VERSION = 1
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Start: only one instance makes sense."""
+        if self._async_current_entries():
+            return self.async_abort(reason="single_instance_allowed")
+        self._init_rooms()
+        return await self.async_step_rooms_select()
+
+    async def _async_rooms_done(self) -> ConfigFlowResult:
+        return self.async_create_entry(
+            title="Valve Watch",
+            data={},
+            options={**DEFAULT_OPTIONS, CONF_ROOMS: self._rooms},
+        )
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry) -> ValveWatchOptionsFlow:
+        """Return the options flow."""
+        return ValveWatchOptionsFlow()
+
+
+class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
+    """Change rooms and warning limits later."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Menu: rooms or warning limits."""
+        self._options = dict(self.config_entry.options)
+        self._init_rooms(self._options.get(CONF_ROOMS))
+        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "warnings"])
+
+    async def _async_rooms_done(self) -> ConfigFlowResult:
+        self._options = {**self.config_entry.options, CONF_ROOMS: self._rooms}
+        return self.async_create_entry(data=self._options)
+
+    async def async_step_warnings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Limits for heating detection and warnings."""
+        current = {**DEFAULT_OPTIONS, **self.config_entry.options}
+        if user_input is not None:
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+
+        def number(key: str, low: float, high: float, step: float, unit: str) -> Any:
+            return vol.Required(key, default=current[key]), NumberSelector(
+                NumberSelectorConfig(
+                    min=low, max=high, step=step, unit_of_measurement=unit, mode=NumberSelectorMode.BOX
+                )
+            )
+
+        fields = [
+            number(OPT_MIN_PCT, 1, 100, 1, "%"),
+            number(OPT_WINDOW_MINUTES, 1, 120, 1, "min"),
+            number(OPT_STUCK_MINUTES, 5, 240, 5, "min"),
+            number(OPT_NO_RISE_HOURS, 1, 24, 1, "h"),
+            number(OPT_NO_RISE_DELTA, 0.1, 3, 0.1, "°C"),
+            number(OPT_BATTERY_LOW, 5, 60, 5, "%"),
+        ]
+        return self.async_show_form(step_id="warnings", data_schema=vol.Schema(dict(fields)))

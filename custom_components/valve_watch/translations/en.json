@@ -1,0 +1,124 @@
+{
+  "config": {
+    "step": {
+      "rooms_select": {
+        "title": "Choose radiators",
+        "description": "Select all thermostats whose real valve opening should be monitored.",
+        "data": {
+          "climates": "Thermostats"
+        }
+      },
+      "room": {
+        "title": "Room {progress}",
+        "description": "Settings for `{climate}`. The two valve entities were detected automatically, please check them.",
+        "data": {
+          "name": "Room name",
+          "open_entity": "Valve opening degree",
+          "close_entity": "Valve closing degree",
+          "window_entity": "Window contact (optional)",
+          "battery_entity": "Battery (optional)"
+        },
+        "data_description": {
+          "open_entity": "Number entity with the opening degree (valve position while heating).",
+          "close_entity": "Number entity with the closing degree (100 = valve fully closed while idle).",
+          "window_entity": "Used for the warning \"window open, valve open\".",
+          "battery_entity": "Used for the \"battery low\" warning."
+        }
+      }
+    },
+    "error": {
+      "no_rooms": "Please select at least one thermostat.",
+      "same_entity": "Opening and closing degree must be different entities."
+    },
+    "abort": {
+      "single_instance_allowed": "Valve Watch is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Valve Watch",
+        "menu_options": {
+          "rooms_select": "Change rooms",
+          "warnings": "Warnings and limits"
+        }
+      },
+      "rooms_select": {
+        "title": "Choose radiators",
+        "description": "Select all thermostats whose real valve opening should be monitored.",
+        "data": {
+          "climates": "Thermostats"
+        }
+      },
+      "room": {
+        "title": "Room {progress}",
+        "description": "Settings for `{climate}`. The two valve entities were detected automatically, please check them.",
+        "data": {
+          "name": "Room name",
+          "open_entity": "Valve opening degree",
+          "close_entity": "Valve closing degree",
+          "window_entity": "Window contact (optional)",
+          "battery_entity": "Battery (optional)"
+        },
+        "data_description": {
+          "open_entity": "Number entity with the opening degree (valve position while heating).",
+          "close_entity": "Number entity with the closing degree (100 = valve fully closed while idle).",
+          "window_entity": "Used for the warning \"window open, valve open\".",
+          "battery_entity": "Used for the \"battery low\" warning."
+        }
+      },
+      "warnings": {
+        "title": "Warnings and limits",
+        "description": "When does a radiator count as heating and when should Valve Watch warn?",
+        "data": {
+          "min_pct": "Valve opening that counts as heating",
+          "window_minutes": "Window open and valve open: warn after",
+          "stuck_minutes": "Target reached but valve still open: warn after",
+          "no_rise_hours": "Heating without temperature rise: warn after",
+          "no_rise_delta": "...if the rise is less than",
+          "battery_low": "Battery low at"
+        }
+      }
+    },
+    "error": {
+      "no_rooms": "Please select at least one thermostat.",
+      "same_entity": "Opening and closing degree must be different entities."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "valve": {
+        "name": "Valve actual"
+      },
+      "heating_today": {
+        "name": "Heating time today"
+      },
+      "heating_week": {
+        "name": "Heating time week"
+      },
+      "heating_month": {
+        "name": "Heating time month"
+      },
+      "hidden_today": {
+        "name": "Hidden heating today"
+      },
+      "heating_rooms": {
+        "name": "Heating rooms"
+      },
+      "warnings": {
+        "name": "Warnings"
+      }
+    },
+    "binary_sensor": {
+      "heating": {
+        "name": "Really heating"
+      },
+      "hidden": {
+        "name": "Heating while idle"
+      },
+      "problem": {
+        "name": "Warning"
+      }
+    }
+  }
+}
