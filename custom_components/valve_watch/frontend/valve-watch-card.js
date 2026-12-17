@@ -158,7 +158,7 @@ const STYLE = `
   .status ha-icon { --mdc-icon-size: 16px; }
   .status.hidden { color: var(--primary-text-color); }
   .status.hidden ha-icon { color: var(--hc-hidden); }
-  .strip { display: flex; align-items: flex-end; gap: 2px; height: 28px; margin-top: 8px; }
+  .strip { display: flex; align-items: flex-end; gap: 2px; height: 24px; margin-top: 6px; }
   .strip b { flex: 1 1 0; min-width: 0; border-radius: 2px 2px 0 0; background: var(--hc-track); height: 2px; }
   .strip b.heat { background: var(--hc-heat); }
   .strip b.hid { background: var(--hc-hidden); }
@@ -441,7 +441,7 @@ class ValveWatchCard extends HTMLElement {
         const tip =
           `${clock(b.from)}–${clock(b.to)} · ` +
           (b.avg === null ? t.tip_nodata : t.tip_avg(this._num(b.avg, 0)) + (b.hidden ? " · " + t.tip_hidden : ""));
-        const height = b.avg === null ? 1 : b.avg > 0 ? Math.max(2, Math.round((b.avg / 100) * 28)) : 2;
+        const height = b.avg === null ? 1 : b.avg > 0 ? Math.max(2, Math.round((b.avg / 100) * 24)) : 2;
         const cls = b.avg === null ? "nodata" : b.avg > 0 ? (b.hidden ? "hid" : "heat") : "";
         return `<b class="${cls}" style="height:${height}px" data-tip="${esc(tip)}"></b>`;
       })

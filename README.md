@@ -1,58 +1,102 @@
 # Valve Watch
 
-Shows how much each radiator **really** heats.
+![Valve Watch](custom_components/valve_watch/brand/logo.png)
 
-If you drive Sonoff TRVZB valves with your own controller (via `valve_opening_degree` and `valve_closing_degree`), the thermostat often says *idle* while the valve is still partly open and the radiator is warm. Valve Watch calculates the real valve position and shows it on a dashboard card.
+A card and integration for your Home Assistant dashboard that shows how much each radiator **really** heats.
+If you drive Sonoff TRVZB valves with your own controller (through `valve_opening_degree` and `valve_closing_degree`), the thermostat often says *idle* while the valve is still partly open and the radiator is warm. Valve Watch calculates the real valve position per room, counts the heating time and warns you when something looks wrong.
+The card is available in **English and German**.
+
+<p align="center">
+  <img src="docs/images/card-light.png" alt="Valve Watch card in a light theme" width="360">
+  <img src="docs/images/card-dark.png" alt="Valve Watch card in a dark theme" width="360">
+</p>
+
+<sub>The screenshots show the card with sample data.</sub>
 
 ## How the real valve position is calculated
 
 | Thermostat | Real opening |
-|---|---|
+| --- | --- |
 | heating | `valve_opening_degree` |
 | idle | `100 − valve_closing_degree` |
 | off | 0 % |
 
-A room counts as **heating while idle** ("unbemerkt") when the valve is open although the thermostat says idle.
+A room counts as **heating while idle** when the valve is open although the thermostat says idle. That is exactly the case that the thermostat's own display hides.
 
-## What you get
+## Features
 
-- Dashboard card: per room set/actual temperature, real valve opening, "heating while idle" badge, 24 h timeline (purple = hidden heating), details per room.
-- Per room: sensors *Valve actual*, *Heating time today/week/month*, *Hidden heating today*; binary sensors *Really heating*, *Heating while idle*, *Warning*.
-- Overview sensors *Heating rooms* and *Warnings*.
-- Warnings: window open and valve open, target reached but valve still open (controller not reacting), heating for hours without temperature rise, battery low, thermostat offline.
+- **Real valve opening per room**, next to what the thermostat says
+- **"Heating while idle" badge** for rooms that heat without the thermostat showing it
+- **24 hour timeline** per room: orange bars are normal heating, purple bars are hidden heating. Hover over a bar for the time and the average opening
+- **Heating time** per room for today, this week and this month, and how much of it was hidden. The counters survive restarts and also exist as sensors
+- **Warnings** per room:
+  - window open while the valve is open
+  - target temperature reached but the valve stays open (your controller does not react)
+  - heating for hours without a temperature rise
+  - battery low
+  - thermostat unreachable
+- **Sensors** for every room (valve position, heating time, hidden heating) and for the whole house (heating rooms, warnings), so you can use them in automations
+- **Automatic detection** of the valve entities of a Sonoff TRVZB (ZHA and Zigbee2MQTT, English and German entity names)
+- **Visual card editor**
+- **Dark and light themes**, usable with keyboard and screen reader
 
 ## Installation
 
-**HACS:** add this repository as a custom repository (category *Integration*), install *Valve Watch*, restart Home Assistant.
+### HACS (custom repository)
 
-**Manually:** copy `custom_components/valve_watch` into your Home Assistant `custom_components` folder and restart.
+1. HACS → three dots (top right) → **Custom repositories**
+2. Add `https://github.com/Teejay39/Valve-Watch` with category **Integration**
+3. Install **Valve Watch** and restart Home Assistant
 
-Then: *Settings → Devices & services → Add integration → Valve Watch*.
+### Manual
 
-1. Select your thermostats (the `climate.*` entities).
-2. For each room check the detected *opening degree* and *closing degree* number entities. Optional: window contact and battery sensor.
+1. Copy `custom_components/valve_watch` to `/config/custom_components/valve_watch`
+2. Restart Home Assistant
 
-The card is loaded automatically. Add it to a dashboard:
+## Setup
+
+1. **Settings → Devices & services → Add integration → Valve Watch**
+2. Select your thermostats (the `climate.*` entities). For each room check the detected *opening degree* and *closing degree* entities. A window contact and a battery sensor are optional.
+3. Edit your dashboard → **Add card → Valve Watch**. All options are in the visual editor.
+
+The card loads itself, no dashboard resource needs to be added.
+
+## Card options
 
 ```yaml
 type: custom:valve-watch-card
+title: Heating            # leave empty ("") for the default title
+show_timeline: true
+hours: 24
+sort: valve               # default, valve or name
 ```
 
-Options: `title`, `entity` (only needed if the sensor is not found), `show_timeline` (default `true`), `hours` (history, default `24`), `sort` (`default`, `valve`, `name`). There is also a visual editor.
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `title` | Valve Watch | Heading of the card |
+| `entity` | found automatically | The *Heating rooms* sensor of Valve Watch. Only needed if the card does not find it |
+| `show_timeline` | `true` | Show the timeline of the valve opening under each room |
+| `hours` | `24` | Length of the timeline in hours (6 to 72) |
+| `sort` | `default` | `default` (as set up), `valve` (most open first) or `name` |
+
+Tap a room to see the details: what the thermostat says, how the valve value came about, both angles, the heating time, battery and window state, and the active warnings.
 
 ## Settings
 
-*Settings → Devices & services → Valve Watch → Configure* lets you change the rooms and the limits (what counts as heating, when to warn).
+**Settings → Devices & services → Valve Watch → Configure**
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Change rooms | | Pick other thermostats or change the entities of a room |
+| Valve opening that counts as heating | 1 % | Below this opening a room is not counted as heating |
+| Window open and valve open: warn after | 5 min | |
+| Target reached but valve still open: warn after | 20 min | |
+| Heating without temperature rise: warn after | 3 h | |
+| … if the rise is less than | 0.3 °C | |
+| Battery low at | 20 % | |
 
 ## Notes
 
-- Heating time is counted from the moment the integration runs; gaps longer than 15 minutes (restart, outage) are not counted.
-- The values are derived from the states Home Assistant knows. The Sonoff TRVZB does not report the real motor position, so the result is the commanded position.
-
----
-
-## Kurzanleitung (Deutsch)
-
-Valve Watch zeigt, wie stark jeder Heizkörper **wirklich** heizt. Bei eigener Ventilsteuerung zeigt das Thermostat oft „Leerlauf“, obwohl das Ventil noch teilweise offen ist. Valve Watch rechnet die echte Ventilöffnung aus (heizt: Öffnungswinkel, Leerlauf: 100 − Schließwinkel, aus: 0 %) und zeigt „Heizt trotz Leerlauf“ pro Raum.
-
-Installation: Ordner `custom_components/valve_watch` kopieren oder per HACS, Home Assistant neu starten, *Integration hinzufügen → Valve Watch*, Thermostate wählen, die automatisch gefundenen Ventil-Entitäten prüfen. Karte: `type: custom:valve-watch-card`.
+- Heating time is counted while Home Assistant runs. Gaps longer than 15 minutes (restart, outage) are not counted.
+- The Sonoff TRVZB does not report where the motor really stands, so the result is the position that was commanded.
+- The card needs the history of the sensors (recorder) for the timeline. Without it the timeline is simply hidden.
