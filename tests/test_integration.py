@@ -315,4 +315,4 @@ async def test_card_is_served_and_loaded(hass: HomeAssistant):
     from pathlib import Path
     assert Path(config.path).is_file()
     add_js.assert_called_once()
-    assert add_js.call_args.args[1].startswith("/valve_watch_static/valve-watch-card.js?v=")
+    assert add_js.call_args.args[1] == "/api/valve_watch/card.js"

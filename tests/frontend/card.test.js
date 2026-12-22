@@ -1,4 +1,4 @@
-const { JSDOM } = require("jsdom");
+const { JSDOM, VirtualConsole } = require("jsdom");
 const fs = require("fs");
 const src = fs.readFileSync(require("path").join(__dirname, "../../custom_components/valve_watch/frontend/valve-watch-card.js"), "utf8");
 
@@ -126,6 +126,59 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const before = card.shadowRoot.querySelector("ha-card");
   card.hass = hass("de");
   ck("same data -> no re-render", card.shadowRoot.querySelector("ha-card") === before);
+
+  // ---- reload after an update
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const open = async ({ version, url = "http://ha.local/lovelace/0", triedFor, before }) => {
+    // jsdom cannot navigate, it reports every location.reload() as an error instead
+    let reloads = 0;
+    const virtualConsole = new VirtualConsole();
+    virtualConsole.on("jsdomError", (e) => { if (/navigation/.test(e.message)) reloads++; else throw e; });
+    const { window } = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url, virtualConsole });
+    if (triedFor) window.sessionStorage.setItem("valve-watch-reloaded-for", triedFor);
+    window.eval(src);
+    const listeners = [];
+    const connection = {
+      version,
+      addEventListener: (type, fn) => type === "ready" && listeners.push(fn),
+      sendMessagePromise: async (msg) => { ck("version WS type", msg.type === "valve_watch/version"); return { version: connection.version }; },
+    };
+    before?.(window);
+    const el = window.document.createElement("valve-watch-card");
+    el.setConfig({ type: "x", show_timeline: false });
+    el.hass = { ...hass("de"), connection };
+    window.document.body.appendChild(el);
+    await wait(20);
+    return { window, el, connection, reconnect: async () => { listeners.forEach((fn) => fn()); await wait(20); }, reloads: () => reloads };
+  };
+  const button = (p) => p.el.shadowRoot.querySelector(".update button");
+  const current = src.match(/const VERSION = "([^"]+)"/)[1];
+
+  let p = await open({ version: current });
+  ck("same version -> no reload", p.reloads() === 0 && !button(p));
+  p.connection.version = "99.0.0";
+  await p.reconnect();
+  ck("newer version after reconnect -> one reload", p.reloads() === 1);
+  await p.reconnect();
+  ck("no second reload, button instead", p.reloads() === 1 && !!button(p));
+  button(p).click();
+  ck("button reloads", p.reloads() === 2);
+
+  p = await open({ version: "0.0.9" });
+  ck("older version -> no reload", p.reloads() === 0 && !button(p));
+  p = await open({ version: "99.0.0", triedFor: "99.0.0" });
+  ck("already tried -> no loop", p.reloads() === 0 && !!button(p));
+  p = await open({ version: "99.0.0", url: "http://ha.local/lovelace/0?edit=1" });
+  ck("not while editing the dashboard", p.reloads() === 0 && !button(p));
+  p = await open({ version: "99.0.0", before: (win) => win.history.replaceState({ dialog: "x" }, "") });
+  ck("not with an open dialog", p.reloads() === 0);
+  p.window.history.replaceState(null, "");
+  await wait(3200);
+  ck("reload once the dialog is closed", p.reloads() === 1);
+  p = await open({ version: "99.0.0", before: (win) => win.dispatchEvent(new win.Event("pointerdown")) });
+  ck("not right after a touch", p.reloads() === 0);
+  p = await open({ version: "99.0.0", before: (win) => { win.document.body.innerHTML = "<input>"; win.document.querySelector("input").focus(); } });
+  ck("not while typing", p.reloads() === 0);
 
   console.log(fails ? `\n${fails} FEHLER` : "\nALLE OK");
   process.exit(fails ? 1 : 0);

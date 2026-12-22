@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "valve_watch"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 # Config / options keys
 CONF_ROOMS = "rooms"
@@ -39,3 +39,5 @@ WARN_BATTERY = "battery_low"
 WARN_OFFLINE = "offline"
 
 FRONTEND_URL = f"/{DOMAIN}_static/valve-watch-card.js"
+# Below /api/ because the service worker of Home Assistant never caches anything there
+LOADER_URL = f"/api/{DOMAIN}/card.js"

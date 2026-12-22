@@ -3,7 +3,91 @@
  * Plain web component, no dependencies. Part of the Valve Watch integration.
  */
 
-const VERSION = "0.1.0";
+/* Must match VERSION in const.py: this is how the card notices that the browser loaded an old version. */
+const VERSION = "0.1.1";
+
+/* ---------------------------------------------------------------- reload after an update
+ * An open page (e.g. a wall tablet) keeps the old card. After every (re)connect the card asks for the
+ * version of the integration. If that is newer, the page reloads once, as soon as nobody is disturbed. */
+const RELOAD_KEY = "valve-watch-reloaded-for";
+const liveCards = new Set(); // cards that are on the page right now
+let watchedConnection = null;
+let serverVersion = null;
+let versionTimer = null;
+let reloadTimer = null;
+let lastInput = 0;
+for (const type of ["pointerdown", "keydown"]) {
+  window.addEventListener(type, () => (lastInput = Date.now()), { capture: true, passive: true });
+}
+
+function isNewer(a, b) {
+  const [x, y] = [a, b].map((v) => String(v || "").split(".").map((n) => parseInt(n, 10) || 0));
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  }
+  return false;
+}
+
+/** Already reloaded for this version? Without storage never reload, it could loop forever. */
+function reloadTried(version) {
+  try {
+    return sessionStorage.getItem(RELOAD_KEY) === version;
+  } catch (err) {
+    return true;
+  }
+}
+
+/** The automatic reload did not help: the card then shows a button. */
+function isStale() {
+  return isNewer(serverVersion, VERSION) && reloadTried(serverVersion);
+}
+
+/** Someone is using the page, typing, has a dialog open or edits the dashboard. */
+function reloadDisturbs() {
+  if (![...liveCards].some((card) => card.isConnected)) return true; // another page, e.g. settings
+  if (Date.now() - lastInput < 10000) return true;
+  if (new URLSearchParams(location.search).has("edit") || history.state?.dialog) return true;
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return !!el && (el.isContentEditable || (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) && el.type !== "checkbox"));
+}
+
+function reloadWhenIdle(version) {
+  clearTimeout(reloadTimer);
+  if (reloadTried(version)) {
+    liveCards.forEach((card) => card._render());
+    return;
+  }
+  if (reloadDisturbs()) {
+    reloadTimer = setTimeout(() => reloadWhenIdle(version), 3000);
+    return;
+  }
+  try {
+    sessionStorage.setItem(RELOAD_KEY, version);
+  } catch (err) {
+    return;
+  }
+  location.reload();
+}
+
+/** While Home Assistant is still starting it does not know the command yet: ask again a bit later. */
+async function checkVersion(connection, tries = 60) {
+  clearTimeout(versionTimer);
+  try {
+    const { version } = await connection.sendMessagePromise({ type: "valve_watch/version" });
+    serverVersion = version;
+    if (isNewer(version, VERSION)) reloadWhenIdle(version);
+  } catch (err) {
+    if (tries > 0) versionTimer = setTimeout(() => checkVersion(connection, tries - 1), 5000);
+  }
+}
+
+function watchVersion(connection) {
+  if (!connection || connection === watchedConnection) return;
+  watchedConnection = connection;
+  connection.addEventListener("ready", () => checkVersion(connection));
+  checkVersion(connection);
+}
 
 const TEXT = {
   de: {
@@ -60,6 +144,8 @@ const TEXT = {
     ed_sort_default: "wie eingerichtet",
     ed_sort_valve: "nach Ventilöffnung",
     ed_sort_name: "nach Name",
+    update_ready: "Es gibt eine neue Version dieser Karte.",
+    reload: "Neu laden",
     description: "Zeigt, wie stark jeder Heizkörper wirklich heizt.",
   },
   en: {
@@ -116,6 +202,8 @@ const TEXT = {
     ed_sort_default: "as set up",
     ed_sort_valve: "by valve opening",
     ed_sort_name: "by name",
+    update_ready: "There is a new version of this card.",
+    reload: "Reload",
     description: "Shows how much each radiator really heats.",
   },
 };
@@ -175,6 +263,10 @@ const STYLE = `
   .warnlist ha-icon { --mdc-icon-size: 16px; color: var(--hc-warn); flex: none; align-self: center; }
   .warnlist small { color: var(--secondary-text-color); }
   .empty { padding: 8px 0; color: var(--secondary-text-color); }
+  .update { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px;
+            font-size: .875rem; color: var(--primary-text-color); }
+  .update button { all: unset; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-weight: 500; color: var(--primary-color); }
+  .update button:focus-visible { outline: 2px solid var(--primary-color); }
   .tip { position: fixed; z-index: 10; pointer-events: none; padding: 4px 8px; border-radius: 6px; font-size: .75rem;
          background: var(--primary-text-color); color: var(--card-background-color, #fff); white-space: nowrap; display: none; }
   @media (prefers-reduced-motion: reduce) { .bar i, .chev { transition: none; } }
@@ -202,6 +294,14 @@ class ValveWatchCard extends HTMLElement {
     this._render();
   }
 
+  connectedCallback() {
+    liveCards.add(this);
+  }
+
+  disconnectedCallback() {
+    liveCards.delete(this);
+  }
+
   static getConfigElement() {
     return document.createElement("valve-watch-card-editor");
   }
@@ -217,6 +317,7 @@ class ValveWatchCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    watchVersion(hass.connection);
     this.toggleAttribute("dark", !!hass.themes?.darkMode);
     const data = this._data();
     const sig = JSON.stringify([data?.state, data?.rooms, this._lang()]);
@@ -388,7 +489,10 @@ class ValveWatchCard extends HTMLElement {
         .map((r) => this._room(r))
         .join("")}`;
     }
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${body}</ha-card><div class="tip"></div>`;
+    const update = isStale()
+      ? `<div class="update"><span>${esc(t.update_ready)}</span><button>${esc(t.reload)}</button></div>`
+      : "";
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${update}${body}</ha-card><div class="tip"></div>`;
     this._bind();
   }
 
@@ -485,6 +589,7 @@ class ValveWatchCard extends HTMLElement {
 
   _bind() {
     const root = this.shadowRoot;
+    root.querySelector(".update button")?.addEventListener("click", () => location.reload());
     root.querySelectorAll(".head").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.closest(".room").dataset.key;

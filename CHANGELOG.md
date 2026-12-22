@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- **Fixed:** After an update you no longer have to reload the card by hand. The start page of Home Assistant, which browsers may keep, pointed at the old card file. It now points at a small loader that is never cached and always fetches the current card. Dashboards that stay open, such as a wall tablet, reload by themselves once Home Assistant is back, but not while someone is using the page, has a dialog open or is editing the dashboard. A **Reload** button only appears if that did not help. (The update to this version may need one last reload by hand, because the old card is still in the browser.)
+
 ## 0.1.0
 
 - **New:** First version of Valve Watch.

@@ -59,7 +59,7 @@ A room counts as **heating while idle** when the valve is open although the ther
 2. Select your thermostats (the `climate.*` entities). For each room check the detected *opening degree* and *closing degree* entities. A window contact and a battery sensor are optional.
 3. Edit your dashboard → **Add card → Valve Watch**. All options are in the visual editor.
 
-The card loads itself, no dashboard resource needs to be added.
+The card loads itself, no dashboard resource needs to be added. After an update, open dashboards reload by themselves.
 
 ## Card options
 
