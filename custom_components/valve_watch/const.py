@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "valve_watch"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 
 # Config / options keys
 CONF_ROOMS = "rooms"

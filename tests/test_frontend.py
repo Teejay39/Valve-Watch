@@ -32,7 +32,7 @@ class FakeUrls:
 
 def test_versions_match():
     card = (COMPONENT / "frontend" / "valve-watch-card.js").read_text(encoding="utf-8")
-    assert re.search(r'const VERSION = "([^"]+)"', card)[1] == VERSION
+    assert re.search(r'const FALLBACK_VERSION = "([^"]+)"', card)[1] == VERSION
     assert json.loads((COMPONENT / "manifest.json").read_text(encoding="utf-8"))["version"] == VERSION
 
 

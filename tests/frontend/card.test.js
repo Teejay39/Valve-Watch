@@ -5,10 +5,15 @@ const src = fs.readFileSync(require("path").join(__dirname, "../../custom_compon
 let fails = 0;
 const ck = (name, cond) => { console.log((cond ? "ok   " : "FAIL ") + name); if (!cond) fails++; };
 
+// jsdom runs plain scripts only, so the module gets its own scope and its address here
+const CARD_URL = "http://ha.local/valve_watch_static/valve-watch-card.js";
+const load = (w, url = CARD_URL) => w.eval(`(() => {${src.replaceAll("import.meta.url", JSON.stringify(url))}\n})()`);
+const fallback = src.match(/const FALLBACK_VERSION = "([^"]+)"/)[1];
+
 function makeWindow() {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", pretendToBeVisual: true });
   const w = dom.window;
-  w.eval(src);
+  load(w);
   return w;
 }
 
@@ -129,14 +134,14 @@ const hass = (lang = "de", withRooms = rooms) => ({
 
   // ---- reload after an update
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const open = async ({ version, url = "http://ha.local/lovelace/0", triedFor, before }) => {
+  const open = async ({ version, url = "http://ha.local/lovelace/0", triedFor, before, cardUrl }) => {
     // jsdom cannot navigate, it reports every location.reload() as an error instead
     let reloads = 0;
     const virtualConsole = new VirtualConsole();
     virtualConsole.on("jsdomError", (e) => { if (/navigation/.test(e.message)) reloads++; else throw e; });
     const { window } = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url, virtualConsole });
     if (triedFor) window.sessionStorage.setItem("valve-watch-reloaded-for", triedFor);
-    window.eval(src);
+    load(window, cardUrl);
     const listeners = [];
     const connection = {
       version,
@@ -151,25 +156,34 @@ const hass = (lang = "de", withRooms = rooms) => ({
     await wait(20);
     return { window, el, connection, reconnect: async () => { listeners.forEach((fn) => fn()); await wait(20); }, reloads: () => reloads };
   };
-  const button = (p) => p.el.shadowRoot.querySelector(".update button");
-  const current = src.match(/const VERSION = "([^"]+)"/)[1];
 
-  let p = await open({ version: current });
-  ck("same version -> no reload", p.reloads() === 0 && !button(p));
+  let p = await open({ version: fallback });
+  ck("same version -> no reload", p.reloads() === 0);
   p.connection.version = "99.0.0";
   await p.reconnect();
   ck("newer version after reconnect -> one reload", p.reloads() === 1);
   await p.reconnect();
-  ck("no second reload, button instead", p.reloads() === 1 && !!button(p));
-  button(p).click();
-  ck("button reloads", p.reloads() === 2);
+  ck("no second reload for the same version", p.reloads() === 1);
+  ck("no reload notice or button", !/reload|neu laden/i.test(p.el.shadowRoot.querySelector("ha-card").innerHTML));
+  p.connection.version = "99.0.1";
+  await p.reconnect();
+  ck("next version -> one more reload", p.reloads() === 2);
+
+  p = await open({ version: "5.0.0", cardUrl: `${CARD_URL}?v=5.0.0-abcd1234` });
+  ck("version comes from the address", p.reloads() === 0);
+  p = await open({ version: "5.0.1", cardUrl: `${CARD_URL}?v=5.0.0-abcd1234` });
+  ck("older address -> reload", p.reloads() === 1);
+  p = await open({ version: fallback, cardUrl: `${CARD_URL}?v=2` });
+  ck("foreign address -> fallback version", p.reloads() === 0);
+  p = await open({ version: "99.0.0", before: (win) => load(win, `${CARD_URL}?v=manual`) });
+  ck("loaded twice -> one card in the picker, one reload", p.reloads() === 1 && p.window.customCards.length === 1);
 
   p = await open({ version: "0.0.9" });
-  ck("older version -> no reload", p.reloads() === 0 && !button(p));
+  ck("older version -> no reload", p.reloads() === 0);
   p = await open({ version: "99.0.0", triedFor: "99.0.0" });
-  ck("already tried -> no loop", p.reloads() === 0 && !!button(p));
+  ck("already tried -> no loop", p.reloads() === 0);
   p = await open({ version: "99.0.0", url: "http://ha.local/lovelace/0?edit=1" });
-  ck("not while editing the dashboard", p.reloads() === 0 && !button(p));
+  ck("not while editing the dashboard", p.reloads() === 0);
   p = await open({ version: "99.0.0", before: (win) => win.history.replaceState({ dialog: "x" }, "") });
   ck("not with an open dialog", p.reloads() === 0);
   p.window.history.replaceState(null, "");
