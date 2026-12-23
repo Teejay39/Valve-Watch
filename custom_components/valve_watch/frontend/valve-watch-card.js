@@ -5,7 +5,7 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.3.1";
+const FALLBACK_VERSION = "0.4.0";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- reload after an update
@@ -153,6 +153,36 @@ const TEXT = {
     ed_design_modern: "Modern",
     tab_now: "Jetzt",
     tab_usage: "Verbrauch",
+    tab_water: "Wasser",
+    tab_year: "Jahr",
+    w_warm: "Warmwasser",
+    w_cold: "Kaltwasser",
+    w_heat: "Heizung",
+    w_other: "Übrige Nebenkosten",
+    since_date: (d) => `seit ${d}`,
+    per_day: (v) => `${v} Liter am Tag`,
+    per_year: (v) => `Aufs Jahr: etwa ${v}`,
+    water_total: "Seit dem ersten Zählerstand",
+    water_fixed: (v) => `zuzüglich Grundkosten, ${v} im Jahr`,
+    water_need: "Für den Verbrauch braucht es zwei Zählerstände.",
+    year_pay: (y) => `${y}: voraussichtliche Nachzahlung`,
+    year_credit: (y) => `${y}: voraussichtliches Guthaben`,
+    year_open: (y) => `Prognose ${y}`,
+    log_show: "Alle Zählerstände",
+    log_hide: "Zählerstände ausblenden",
+    log_csv: "Als Datei speichern (CSV)",
+    log_empty: "Noch keine Zählerstände",
+    log_deleted: (d) => `gelöscht am ${d}`,
+    log_manual: "von Hand",
+    log_sensor: "Sensor",
+    log_bill: "Abrechnung",
+    log_head: ["Zähler", "Datum", "Uhrzeit", "Stand", "Einheit", "Quelle", "Gelöscht am"],
+    year_total: "Erwartete Kosten",
+    year_advances: "Vorauszahlungen",
+    year_needed: (v) => `Passend wären ${v} im Monat.`,
+    year_missing: (list) => `Noch nicht berechenbar: ${list}. Nötig sind der Preis in den Einstellungen und zwei Zählerstände mit genug Abstand (Heizung: einige Wochen Heizzeit, Wasser: 30 Tage).`,
+    year_basis: (list) => `Hochgerechnet aus den Zählerständen: ${list}.`,
+    year_note: "Eine Schätzung. Die echte Abrechnung hängt auch von den Preisen und den anderen Mietern ab.",
     period_day: "Heute",
     period_week: "Woche",
     period_month: "Monat",
@@ -180,7 +210,7 @@ const TEXT = {
     rough: "Grob geschätzt. Genauer wird es mit zwei Zählerständen im Abstand von ein paar Tagen Heizen.",
     loading: "Lädt …",
     ed_view: "Startansicht",
-    ed_usage: "Reiter „Verbrauch“ anzeigen",
+    ed_usage: "Reiter anzeigen",
     description: "Zeigt, wie stark jeder Heizkörper wirklich heizt.",
   },
   en: {
@@ -244,6 +274,36 @@ const TEXT = {
     ed_design_modern: "Modern",
     tab_now: "Now",
     tab_usage: "Consumption",
+    tab_water: "Water",
+    tab_year: "Year",
+    w_warm: "Warm water",
+    w_cold: "Cold water",
+    w_heat: "Heating",
+    w_other: "Other costs",
+    since_date: (d) => `since ${d}`,
+    per_day: (v) => `${v} litres a day`,
+    per_year: (v) => `Per year: about ${v}`,
+    water_total: "Since the first reading",
+    water_fixed: (v) => `plus fixed costs, ${v} per year`,
+    water_need: "Two meter readings are needed to show the use.",
+    year_pay: (y) => `${y}: expected additional payment`,
+    year_credit: (y) => `${y}: expected credit`,
+    year_open: (y) => `Forecast ${y}`,
+    log_show: "All meter readings",
+    log_hide: "Hide meter readings",
+    log_csv: "Save as file (CSV)",
+    log_empty: "No meter readings yet",
+    log_deleted: (d) => `deleted on ${d}`,
+    log_manual: "typed",
+    log_sensor: "sensor",
+    log_bill: "bill",
+    log_head: ["Meter", "Date", "Time", "Reading", "Unit", "Source", "Deleted on"],
+    year_total: "Expected costs",
+    year_advances: "Advance payments",
+    year_needed: (v) => `${v} a month would cover it.`,
+    year_missing: (list) => `Cannot be told yet: ${list}. This needs the price in the settings and two meter readings far enough apart (heating: some weeks of heating, water: 30 days).`,
+    year_basis: (list) => `Projected from the meter readings: ${list}.`,
+    year_note: "An estimate. The real bill also depends on prices and on the other tenants.",
     period_day: "Today",
     period_week: "Week",
     period_month: "Month",
@@ -271,7 +331,7 @@ const TEXT = {
     rough: "Rough estimate. It gets accurate with two meter readings, a few days of heating apart.",
     loading: "Loading …",
     ed_view: "Start view",
-    ed_usage: "Show the Consumption tab",
+    ed_usage: "Show tabs",
     description: "Shows how much each radiator really heats.",
   },
 };
@@ -357,6 +417,16 @@ const STYLE = `
   .u-meter { display: flex; gap: 8px; margin-top: 8px; }
   .u-meter input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--hc-track); font: inherit;
           background: transparent; color: var(--primary-text-color); }
+  .u-table { display: grid; grid-template-columns: 1fr auto; row-gap: 4px; margin: 12px 0 10px; font-size: .875rem; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+  .u-table span:nth-child(even) { text-align: right; padding-left: 12px; }
+  .u-table .sum { border-top: 1px solid var(--hc-track); padding-top: 4px; font-weight: 600; }
+  .u-link { all: unset; cursor: pointer; display: inline-block; margin-top: 14px; font-size: .875rem; color: var(--primary-color); }
+  .u-link + .u-link { margin-left: 16px; }
+  .u-link:focus-visible { outline: 2px solid var(--primary-color); }
+  .u-log { max-height: 260px; overflow-y: auto; margin-top: 8px; font-size: .8125rem; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+  .u-log div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 4px 0; border-top: 1px solid var(--hc-track); }
+  .u-log small { width: 100%; color: var(--secondary-text-color); }
+  .u-log .gone b { text-decoration: line-through; }
   .u-meter button { padding: 8px 16px; border: 0; border-radius: 8px; font: inherit; cursor: pointer; background: var(--hc-heat); color: #fff; }
 `;
 
@@ -423,8 +493,9 @@ class ValveWatchCard extends HTMLElement {
     this._usage = null;
     this._usageAt = 0;
     this._usageBusy = false;
-    this._input = ""; // typed meter reading, kept across renders
-    this._meterNote = "";
+    this._inputs = {}; // typed meter readings (heat, warm, cold), kept across renders
+    this._notes = {};
+    this._log = null; // all readings, loaded while the list is open
     this.attachShadow({ mode: "open" });
   }
 
@@ -479,12 +550,12 @@ class ValveWatchCard extends HTMLElement {
     this._listen();
     this.toggleAttribute("dark", !!hass.themes?.darkMode);
     const data = this._data();
-    const sig = JSON.stringify([data?.state, data?.rooms, data?.design, this._lang()]);
+    const sig = JSON.stringify([data?.state, data?.rooms, data?.design, data?.features, this._lang()]);
     if (sig !== this._sig) {
       this._sig = sig;
       this._render();
     }
-    if (data && this._shown() === "usage" && Date.now() - this._usageAt > 60 * 1000) this._loadUsage();
+    if (data && this._shown() !== "now" && Date.now() - this._usageAt > 60 * 1000) this._loadUsage();
     if (!data) this._histAt = 0; // integration is (re)starting: load again as soon as it is back
     else if (Date.now() - this._histAt > 5 * 60 * 1000) this._loadHistory();
   }
@@ -507,7 +578,7 @@ class ValveWatchCard extends HTMLElement {
     let rooms = (st.attributes.rooms || []).slice();
     if (this._config.sort === "valve") rooms.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
     if (this._config.sort === "name") rooms.sort((a, b) => a.name.localeCompare(b.name, this._lang()));
-    return { state: st.state, rooms, total: st.attributes.total_rooms ?? rooms.length, design: st.attributes.card_design };
+    return { state: st.state, rooms, total: st.attributes.total_rooms ?? rooms.length, design: st.attributes.card_design, features: st.attributes.features || [] };
   }
 
   /** Chosen for this card (design) or in the settings of the integration ("auto"). */
@@ -608,9 +679,16 @@ class ValveWatchCard extends HTMLElement {
   }
 
   // ------------------------------------------------------------------ consumption
+  /** Water and Year only show up when they are set up in the integration. */
+  _views() {
+    if (this._config?.show_usage === false) return ["now"];
+    const features = this._data()?.features || [];
+    return ["now", "usage", ...["water", "year"].filter((f) => features.includes(f))];
+  }
+
   _shown() {
-    if (this._config?.show_usage === false) return "now";
-    return this._view || (this._config?.view === "usage" ? "usage" : "now");
+    const view = this._view || this._config?.view;
+    return this._views().includes(view) ? view : "now";
   }
 
   async _loadUsage() {
@@ -625,7 +703,7 @@ class ValveWatchCard extends HTMLElement {
     } finally {
       this._usageBusy = false;
     }
-    if (this._shown() === "usage") this._render();
+    if (this._shown() !== "now") this._render();
   }
 
   _kwh(value) {
@@ -699,31 +777,168 @@ class ValveWatchCard extends HTMLElement {
       ${tips.length ? `<h3>${esc(t.tips)}</h3><ul class="u-tips">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       <h3>${esc(t.meter)}</h3>
       <div class="u-sub">${esc(last)}</div>
-      <div class="u-meter"><input type="text" inputmode="decimal" aria-label="${esc(t.meter)} (kWh)" placeholder="kWh" value="${esc(this._input)}"><button class="u-save">${esc(t.meter_save)}</button></div>
-      <div class="u-sub u-note">${esc(this._meterNote ? t[this._meterNote] : "")}</div>
+      ${this._meterField("heat", "kWh", t.meter)}
       ${u.calibrated ? "" : `<div class="u-sub">${esc(t.rough)}</div>`}
+      ${this._logBlock()}
     </div>`;
+  }
+
+  _meterField(key, unit, label) {
+    const t = this._t();
+    const note = this._notes[key];
+    return `<div class="u-meter" data-meter="${key}"><input type="text" inputmode="decimal" aria-label="${esc(label)} (${unit})" placeholder="${unit}" value="${esc(this._inputs[key] || "")}"><button class="u-save">${esc(t.meter_save)}</button></div>
+      <div class="u-sub u-note">${esc(note ? t[note] : "")}</div>`;
+  }
+
+  /** When a reading was taken; the one from the bill has a date only. */
+  _when(iso) {
+    if (iso.length === 10) return [this._date(iso), ""];
+    return [this._date(iso), new Date(iso).toLocaleTimeString(this._lang(), { hour: "2-digit", minute: "2-digit" })];
+  }
+
+  _logRow(row) {
+    const t = this._t();
+    return {
+      meter: t["w_" + row.meter],
+      when: this._when(row.ts),
+      value: Number(row.value).toLocaleString(this._lang(), { maximumFractionDigits: 3 }),
+      unit: row.meter === "heat" ? "kWh" : "m³",
+      source: row.source ? t["log_" + row.source] : "",
+      deleted: row.deleted ? this._when(row.deleted).join(" ") : "",
+    };
+  }
+
+  _logBlock() {
+    const t = this._t();
+    if (!this._log) return `<button class="u-link u-log-toggle">${esc(t.log_show)}</button>`;
+    const rows = this._log
+      .map((row) => {
+        const r = this._logRow(row);
+        const info = [r.when.join(" ").trim(), r.source, r.deleted && t.log_deleted(r.deleted)].filter(Boolean).join(" · ");
+        return `<div class="${r.deleted ? "gone" : ""}"><span>${esc(r.meter)}</span><b>${esc(`${r.value} ${r.unit}`)}</b><small>${esc(info)}</small></div>`;
+      })
+      .join("");
+    return `<button class="u-link u-log-toggle">${esc(t.log_hide)}</button>${this._log.length ? `<button class="u-link u-log-csv">${esc(t.log_csv)}</button>` : ""}
+      <div class="u-log">${rows || esc(t.log_empty)}</div>`;
+  }
+
+  /** Semicolons and the decimal sign of the language, so that a spreadsheet opens it as it is. */
+  _csv() {
+    const quote = (v) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = this._log.map((row) => {
+      const r = this._logRow(row);
+      const value = String(row.value);
+      return [r.meter, r.when[0], r.when[1], this._lang() === "de" ? value.replace(".", ",") : value, r.unit, r.source, r.deleted];
+    });
+    return [this._t().log_head, ...rows].map((cells) => cells.map(quote).join(";")).join("\r\n");
+  }
+
+  _download() {
+    const link = document.createElement("a");
+    // the mark at the start tells Excel that the text is UTF-8
+    link.href = URL.createObjectURL(new Blob(["\ufeff" + this._csv()], { type: "text/csv;charset=utf-8" }));
+    link.download = `valve-watch-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  async _loadLog() {
+    try {
+      this._log = (await this._hass.callWS({ type: "valve_watch/readings" })).readings;
+    } catch (err) {
+      return; // Home Assistant is restarting, the button stays
+    }
+    this._render();
+  }
+
+  _date(iso) {
+    // noon, so that a plain date does not slip to the day before
+    return new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(this._lang());
+  }
+
+  _m3(value) {
+    return `${this._num(value, value < 10 ? 2 : 1)} m³`;
+  }
+
+  _waterBody() {
+    const t = this._t();
+    const water = this._usage?.water;
+    if (!water) return `<div class="empty">${esc(t.loading)}</div>`;
+    const meters = ["warm", "cold"].map((key) => [key, water.meters[key]]);
+    const known = meters.filter(([, m]) => m.amount !== null);
+    const amount = known.reduce((sum, [, m]) => sum + m.amount, 0);
+    const cost = known.length && known.every(([, m]) => m.cost !== null) ? known.reduce((sum, [, m]) => sum + m.cost, 0) : null;
+    const head = known.length
+      ? `<div class="u-big"><b>${esc(this._m3(amount))}</b>${cost === null ? "" : `<span>${esc(this._eur(cost))}</span>`}</div>
+         <div class="u-sub">${esc(t.water_total)}</div>`
+      : `<div class="u-sub">${esc(t.water_need)}</div>`;
+    const parts = meters
+      .map(([key, m]) => {
+        const lines = [];
+        if (m.amount !== null) {
+          const money = m.cost === null ? "" : ` · ${this._eur(m.cost)}`;
+          lines.push(`${this._m3(m.amount)}${money} ${t.since_date(this._date(m.since))} · ${t.per_day(this._num(m.litres_per_day, 0))}`);
+        }
+        if (m.per_year !== null) {
+          const money = m.cost_per_year === null ? "" : ` · ${this._eur(m.cost_per_year)}`;
+          lines.push(t.per_year(`${this._m3(m.per_year)}${money}`));
+        }
+        lines.push(m.reading ? t.meter_last(`${this._num(m.reading.m3, 3)} m³`, this._date(m.reading.ts)) : t.meter_none);
+        return `<h3>${esc(t["w_" + key])}</h3>${lines.map((x) => `<div class="u-sub">${esc(x)}</div>`).join("")}${this._meterField(key, "m³", t["w_" + key])}`;
+      })
+      .join("");
+    const fixed = water.fixed_per_year ? `<div class="u-sub">${esc(t.water_fixed(this._eur(water.fixed_per_year)))}</div>` : "";
+    return `<div class="u">${head}${fixed}${parts}${this._logBlock()}</div>`;
+  }
+
+  _yearBody() {
+    const t = this._t();
+    const y = this._usage?.year;
+    if (!y) return `<div class="empty">${esc(t.loading)}</div>`;
+    const round = (v) => new Intl.NumberFormat(this._lang(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(v);
+    const head =
+      y.balance === null
+        ? `<div class="u-sub">${esc(t.year_open(y.year))}</div>`
+        : `<div class="u-sub">${esc((y.balance > 0 ? t.year_pay : t.year_credit)(y.year))}</div>
+           <div class="u-big"><b>≈ ${esc(round(Math.abs(y.balance)))}</b></div>`;
+    const rows = Object.entries(y.parts).map(([key, part]) => [t["w_" + key], part ? round(part.cost) : "–"]);
+    rows.push([t.w_other, round(y.other)]);
+    if (y.total !== null) rows.push([t.year_total, round(y.total), "sum"]);
+    rows.push([t.year_advances, round(y.advances)]);
+    const table = rows.map(([k, v, c = ""]) => `<span class="${c}">${esc(k)}</span><span class="${c}">${esc(v)}</span>`).join("");
+    const basis = Object.entries(y.parts)
+      .filter(([, part]) => part)
+      .map(([key, part]) => `${t["w_" + key]} ${this._date(part.from)} – ${this._date(part.to)}`);
+    const notes = [];
+    if (y.total !== null) notes.push(t.year_needed(round(y.monthly_needed)));
+    if (y.missing.length) notes.push(t.year_missing(y.missing.map((key) => t["w_" + key]).join(", ")));
+    if (basis.length) notes.push(t.year_basis(basis.join(", ")));
+    notes.push(t.year_note);
+    return `<div class="u">${head}<div class="u-table">${table}</div>${notes.map((x) => `<div class="u-sub">${esc(x)}</div>`).join("")}</div>`;
   }
 
   /** "12345", "12.345,5" and "12,345.5" are all fine. */
   static parseReading(text) {
-    let s = String(text).replace(/[\s]|kwh/gi, "");
+    let s = String(text).replace(/[\s]|kwh|m³|m3/gi, "");
     if (s.includes(",") && s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
     else s = s.replace(/,/g, "");
     return /^\d+(\.\d+)?$/.test(s) ? Number(s) : null;
   }
 
-  async _saveReading() {
+  async _saveReading(key) {
     const u = this._usage;
-    const value = ValveWatchCard.parseReading(this._input);
-    if (value === null) this._meterNote = "meter_bad";
-    else if (u.reading && value < u.reading.kwh) this._meterNote = "meter_low";
+    const source = key === "heat" ? u : u.water.meters[key];
+    const last = key === "heat" ? source.reading?.kwh : source.reading?.m3;
+    const value = ValveWatchCard.parseReading(this._inputs[key] || "");
+    if (value === null) this._notes[key] = "meter_bad";
+    else if (last !== undefined && value < last) this._notes[key] = "meter_low";
     else {
-      await this._hass.callService("number", "set_value", { entity_id: u.reading_entity, value });
-      this._input = "";
-      this._meterNote = "meter_saved";
+      await this._hass.callService("number", "set_value", { entity_id: source.reading_entity, value });
+      this._inputs[key] = "";
+      this._notes[key] = "meter_saved";
       this._usageAt = 0;
       await this._loadUsage();
+      if (this._log) await this._loadLog();
     }
     this._render();
   }
@@ -759,13 +974,14 @@ class ValveWatchCard extends HTMLElement {
     const t = this._t();
     const data = this._data();
     const modern = !!data && this._design() === "modern";
-    const usage = !!data && this._shown() === "usage";
+    const view = data ? this._shown() : "now";
+    const usage = view !== "now";
     // do not rebuild the card under the cursor while the meter reading is typed
     if (usage && this.shadowRoot.activeElement?.tagName === "INPUT") return;
     const tabs =
       this._config.show_usage === false
         ? ""
-        : `<div class="tabs">${["now", "usage"]
+        : `<div class="tabs">${this._views()
             .map((v) => `<button data-view="${v}" class="${v === this._shown() ? "on" : ""}" aria-pressed="${v === this._shown()}">${esc(t["tab_" + v])}</button>`)
             .join("")}</div>`;
     let body;
@@ -773,7 +989,8 @@ class ValveWatchCard extends HTMLElement {
       body = `<div class="empty">${esc(t.no_entity)}</div>`;
     } else if (usage) {
       const title = `<div class="top"><h2>${esc(this._config.title || t.title)}</h2></div>`;
-      body = `${modern ? `<div class="vc">${title}</div>` : title}${tabs}${this._usageBody()}`;
+      const content = view === "water" ? this._waterBody() : view === "year" ? this._yearBody() : this._usageBody();
+      body = `${modern ? `<div class="vc">${title}</div>` : title}${tabs}${content}`;
     } else if (modern) {
       body = this._modernBody(data, tabs);
     } else {
@@ -938,9 +1155,9 @@ class ValveWatchCard extends HTMLElement {
     root.querySelectorAll(".tabs button").forEach((btn) =>
       btn.addEventListener("click", () => {
         this._view = btn.dataset.view;
-        this._meterNote = "";
+        this._notes = {};
         this._render();
-        if (this._view === "usage") this._loadUsage();
+        if (this._view !== "now") this._loadUsage();
       })
     );
     root.querySelectorAll(".periods button").forEach((btn) =>
@@ -949,17 +1166,26 @@ class ValveWatchCard extends HTMLElement {
         this._render();
       })
     );
-    const input = root.querySelector(".u-meter input");
-    input?.addEventListener("input", () => (this._input = input.value));
-    input?.addEventListener("keydown", (ev) => {
-      if (ev.key !== "Enter") return;
-      input.blur();
-      this._saveReading();
+    root.querySelectorAll(".u-meter").forEach((field) => {
+      const key = field.dataset.meter;
+      const input = field.querySelector("input");
+      input.addEventListener("input", () => (this._inputs[key] = input.value));
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key !== "Enter") return;
+        input.blur();
+        this._saveReading(key);
+      });
+      field.querySelector(".u-save").addEventListener("click", () => {
+        root.activeElement?.blur?.();
+        this._saveReading(key);
+      });
     });
-    root.querySelector(".u-save")?.addEventListener("click", () => {
-      root.activeElement?.blur?.();
-      this._saveReading();
+    root.querySelector(".u-log-toggle")?.addEventListener("click", () => {
+      if (!this._log) return this._loadLog();
+      this._log = null;
+      this._render();
     });
+    root.querySelector(".u-log-csv")?.addEventListener("click", () => this._download());
     const tip = root.querySelector(".tip");
     root.querySelectorAll(".strip b, .u-chart b").forEach((bar) => {
       const show = () => {
@@ -1014,6 +1240,8 @@ class ValveWatchCardEditor extends HTMLElement {
             options: [
               { value: "now", label: t.tab_now },
               { value: "usage", label: t.tab_usage },
+              { value: "water", label: t.tab_water },
+              { value: "year", label: t.tab_year },
             ],
           },
         },

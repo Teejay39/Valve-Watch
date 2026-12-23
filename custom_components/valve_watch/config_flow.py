@@ -14,6 +14,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
     EntitySelector,
     EntitySelectorConfig,
+    BooleanSelector,
+    DateSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -42,6 +44,20 @@ from .const import (
     DEFAULT_REPORT_DAY,
     DEFAULT_REPORT_TIME,
     DOMAIN,
+    OPT_ADVANCE,
+    OPT_ADVANCE_FROM,
+    OPT_ADVANCE_NEW,
+    OPT_BILL_COLD,
+    OPT_BILL_DATE,
+    OPT_BILL_HEAT,
+    OPT_BILL_WARM,
+    OPT_COLD_ENTITY,
+    OPT_OTHER_COSTS,
+    OPT_WARM_ENTITY,
+    OPT_WARMING_PRICE,
+    OPT_WATER,
+    OPT_WATER_FIXED,
+    OPT_WATER_PRICE,
     OPT_BATTERY_LOW,
     OPT_CARD_DESIGN,
     OPT_FIXED,
@@ -117,6 +133,12 @@ def default_room_name(hass: HomeAssistant, climate_id: str) -> str:
     name = (state.attributes.get("friendly_name") if state else None) or climate_id.split(".", 1)[1]
     name = re.sub(r"[\s_]*thermostat[\s_]*$", "", name, flags=re.IGNORECASE).strip()
     return name or climate_id
+
+
+def _number_box(high: float, unit: str) -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(min=0, max=high, step=0.001, unit_of_measurement=unit, mode=NumberSelectorMode.BOX)
+    )
 
 
 class _RoomsFlowMixin:
@@ -265,7 +287,7 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
         """Menu: rooms, warning limits or card design."""
         self._options = dict(self.config_entry.options)
         self._init_rooms(self._options.get(CONF_ROOMS))
-        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "sizes", "costs", "report", "warnings", "design"])
+        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "sizes", "costs", "water", "forecast", "report", "warnings", "design"])
 
     async def _async_rooms_done(self) -> ConfigFlowResult:
         self._options = {**self.config_entry.options, CONF_ROOMS: self._rooms}
@@ -380,6 +402,43 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
                 }
             ),
         )
+
+    def _optional_form(self, step_id: str, fields: dict[str, Any]) -> ConfigFlowResult:
+        """A form in which every field may stay empty, filled with the current values."""
+        options = self.config_entry.options
+        schema = {vol.Optional(k, description={"suggested_value": options.get(k)}): v for k, v in fields.items()}
+        return self.async_show_form(step_id=step_id, data_schema=vol.Schema(schema))
+
+    async def async_step_water(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Water meters and water prices."""
+        sensor = EntitySelector(EntitySelectorConfig(domain="sensor", device_class="water"))
+        fields = {
+            OPT_WATER: BooleanSelector(),
+            OPT_WATER_PRICE: _number_box(100, "€/m³"),
+            OPT_WARMING_PRICE: _number_box(100, "€/m³"),
+            OPT_WATER_FIXED: _number_box(10000, "€"),
+            OPT_WARM_ENTITY: sensor,
+            OPT_COLD_ENTITY: sensor,
+        }
+        if user_input is not None:
+            return self._save_optional(tuple(fields), user_input)
+        return self._optional_form("water", fields)
+
+    async def async_step_forecast(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Advance payments and the readings from the last bill."""
+        fields = {
+            OPT_ADVANCE: _number_box(10000, "€"),
+            OPT_ADVANCE_NEW: _number_box(10000, "€"),
+            OPT_ADVANCE_FROM: DateSelector(),
+            OPT_OTHER_COSTS: _number_box(100000, "€"),
+            OPT_BILL_DATE: DateSelector(),
+            OPT_BILL_HEAT: _number_box(10_000_000, "kWh"),
+            OPT_BILL_WARM: _number_box(1_000_000, "m³"),
+            OPT_BILL_COLD: _number_box(1_000_000, "m³"),
+        }
+        if user_input is not None:
+            return self._save_optional(tuple(fields), user_input)
+        return self._optional_form("forecast", fields)
 
     async def async_step_report(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Weekly notification."""

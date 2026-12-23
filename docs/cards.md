@@ -11,8 +11,8 @@ design: auto          # auto = as in the settings, classic or modern
 show_timeline: true
 hours: 24             # 6 to 72
 sort: valve           # default, valve or name
-show_usage: true      # the Consumption tab
-view: now             # start with now or usage
+show_usage: true      # the tabs Consumption, Water and Year
+view: now             # start with now, usage, water or year
 ```
 
 All options are also in the visual editor and are listed in the [README](https://github.com/Teejay39/Valve-Watch/blob/main/README.md#card-options).

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- **New:** A **Water** tab for your warm and cold water meters: use since the first reading, litres a day, expected use and cost per year. Switch it on under **Configure → Water**.
+- **New:** A **Year** tab that shows before the utility bill arrives whether you will have to pay extra: heating, water and other costs against your advance payments. With the meter readings from your last bill it works right away (**Configure → Yearly forecast**). There is also a sensor for it, and a line in the weekly report.
+- **New:** A list of all meter readings with date and time, also deleted ones, which you can save as a CSV file.
+- **Changed:** The card option **Show tabs** (`show_usage`) now hides the Water and Year tabs as well.
+
 ## 0.3.1
 
 - **Fixed:** After an update an open page often kept the old card: if you installed the update on another page of Home Assistant and then clicked around on the dashboard, every click postponed the reload. The page now reloads as soon as you change the page, or after a short pause on the dashboard. It still waits while you type, a dialog is open or you edit the dashboard. This works from the next update after this one, because the update to 0.3.1 is still handled by the old card.

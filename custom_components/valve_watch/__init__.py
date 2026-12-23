@@ -89,6 +89,17 @@ def ws_usage(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
     connection.send_result(msg["id"], entries[0].runtime_data.usage())
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/readings"})
+@callback
+def ws_readings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The log of all meter readings."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "Valve Watch is not set up")
+        return
+    connection.send_result(msg["id"], {"readings": entries[0].runtime_data.reading_log()})
+
+
 def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
     """Send the weekly report if a notify action is chosen."""
     target = entry.options.get(OPT_REPORT_TARGET)
@@ -113,6 +124,7 @@ def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Serve the dashboard card and load it into the frontend."""
     websocket_api.async_register_command(hass, ws_usage)
+    websocket_api.async_register_command(hass, ws_readings)
     http = getattr(hass, "http", None)
     if http is None:
         _LOGGER.debug("HTTP not available, dashboard card not registered")

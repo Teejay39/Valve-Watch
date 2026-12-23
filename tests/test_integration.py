@@ -1,15 +1,20 @@
 """Integration tests: setup, entities, persistence, config flow."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
+import pytest
+
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.valve_watch.config_flow import default_room_name, detect_entities
 from custom_components.valve_watch.const import DEFAULT_OPTIONS, DOMAIN
+from custom_components.valve_watch.forecast import heating_share
 
 BUERO = "climate.heizung_buro_thermostat"
 COUCH = "climate.heizung_couch_thermostat"
@@ -331,3 +336,86 @@ async def test_options_flow_card_design(hass: HomeAssistant):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["rooms"][0]["name"] == "Büro"          # rooms are kept
     assert hass.states.get(overview).attributes["card_design"] == "modern"
+
+
+async def test_water_and_year_are_off_until_set_up(hass: HomeAssistant):
+    set_room(hass, BUERO, "heizung_buro")
+    entry = await setup_entry(hass)
+    assert hass.states.get(eid(hass, "sensor", entry, "heating_rooms")).attributes["features"] == []
+    assert not er.async_get(hass).async_get_entity_id("number", DOMAIN, f"{entry.entry_id}_water_warm_reading")
+    data = entry.runtime_data.usage()
+    assert data["water"] is None and data["year"] is None
+
+
+async def test_water_readings_and_year_forecast(hass: HomeAssistant, freezer):
+    freezer.move_to("2026-07-01 12:00:00+00:00")
+    set_room(hass, BUERO, "heizung_buro")
+    hass.states.async_set("sensor.cold_water", "70000", {"unit_of_measurement": "L"})
+    options = {
+        "water": True, "water_price": 10, "warming_price": 12, "water_cold_entity": "sensor.cold_water",
+        "price_ct": 10, "fixed_per_year": 100,
+        "advance_monthly": 100, "other_costs_per_year": 500,
+        "bill_date": "2025-12-31", "bill_heat": 1000, "bill_warm": 20, "bill_cold": 50,
+    }
+    entry = await setup_entry(hass, options=options)
+    assert hass.states.get(eid(hass, "sensor", entry, "heating_rooms")).attributes["features"] == ["water", "year"]
+
+    for key, value in (("water_warm_reading", 30), ("meter_reading", 4000)):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": eid(hass, "number", entry, key), "value": value}, blocking=True
+        )
+    data = entry.runtime_data.usage()
+    warm, cold = data["water"]["meters"]["warm"], data["water"]["meters"]["cold"]
+    assert warm["amount"] == pytest.approx(10) and warm["cost"] == pytest.approx(220)
+    assert cold["amount"] == pytest.approx(20) and cold["cost"] == pytest.approx(200)  # litres from the sensor
+
+    year = data["year"]
+    assert year["missing"] == [] and year["advances"] == 1200
+    heat = 3000 / heating_share(date(2025, 12, 31), date(2026, 7, 1)) * 0.10 + 100
+    water = (10 * 22 + 20 * 10) * 365 / 182
+    assert year["balance"] == pytest.approx(heat + water + 500 - 1200)
+    balance = hass.states.get(eid(hass, "sensor", entry, "year_balance"))
+    assert float(balance.state) == pytest.approx(year["balance"], abs=0.01)
+
+    await hass.services.async_call(
+        "button", "press", {"entity_id": eid(hass, "button", entry, "delete_water_warm_reading")}, blocking=True
+    )
+    assert entry.runtime_data.usage()["water"]["meters"]["warm"]["reading"] is None
+
+
+async def test_options_flow_water_and_forecast(hass: HomeAssistant):
+    set_room(hass, BUERO, "heizung_buro")
+    entry = await setup_entry(hass)
+    for step, values in (
+        ("water", {"water": True, "water_price": 10.5}),
+        ("forecast", {"advance_monthly": 200, "advance_new": 250, "advance_new_from": "2026-11-01"}),
+    ):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": step})
+        result = await hass.config_entries.options.async_configure(result["flow_id"], values)
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+    assert entry.options["water"] is True and entry.options["advance_new_from"] == "2026-11-01"
+    assert entry.options["rooms"][0]["name"] == "Büro"
+    assert hass.states.get(eid(hass, "sensor", entry, "heating_rooms")).attributes["features"] == ["water", "year"]
+
+    # switching water off again removes the tab
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "water"})
+    await hass.config_entries.options.async_configure(result["flow_id"], {"water": False})
+    await hass.async_block_till_done()
+    assert hass.states.get(eid(hass, "sensor", entry, "heating_rooms")).attributes["features"] == ["year"]
+
+
+async def test_reading_log_over_websocket(hass: HomeAssistant, hass_ws_client):
+    hass.data.setdefault(DATA_EXTRA_MODULE_URL, set())
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "websocket_api", {})
+    set_room(hass, BUERO, "heizung_buro")
+    entry = await setup_entry(hass, options={"bill_date": "2025-12-31", "bill_heat": 1000})
+    number = eid(hass, "number", entry, "meter_reading")
+    await hass.services.async_call("number", "set_value", {"entity_id": number, "value": 2000}, blocking=True)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/readings"})
+    rows = (await client.receive_json())["result"]["readings"]
+    assert [(r["value"], r["source"]) for r in rows] == [(2000, "manual"), (1000, "bill")]

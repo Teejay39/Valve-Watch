@@ -32,10 +32,29 @@ Heating time is counted per room for today, this week and this month, and how mu
 
 **Limits.**
 
+- The forecast only uses meter readings, not the estimate from the valves.
 - A meter covers the whole home. The heat of a radiator without a smart valve is shared over the other rooms. Hot water does not belong into the reading.
 - Valve opening and heat output are not strictly proportional, so the split between rooms is an estimate.
 - Time in which Home Assistant did not run is missing and raises the factor of that stretch.
 - The history starts with version 0.3.0 and is kept for about two years.
+
+## Water and yearly forecast
+
+**Water.** A water meter only tells the total, so there is no split by room. The use is the difference between two readings; per day and per year it is scaled from that. A year is shown once the readings are at least 30 days apart. Warm water costs the water price plus the price for heating it.
+
+**Forecast.** The **Year** tab adds up what the running calendar year will probably cost and subtracts your advance payments:
+
+- **Heating:** the kWh between meter readings, scaled to a year with the usual monthly degree days (January counts far more than June), times your price, plus the fixed costs. The readings have to cover about a tenth of a heating year, which is some weeks in winter.
+- **Water:** the use per year times the price, plus the fixed water costs.
+- **Other costs:** the amount you entered.
+
+It uses the newest reading and the oldest one of the last 400 days, so it keeps working after New Year. If you move the advance payment, enter the new amount and the month it starts. The sensor `sensor.valve_watch_expected_additional_payment` holds the result, negative for a credit.
+
+## Meter readings log
+
+**All meter readings** under the meter fields lists every reading with date, time and source (typed, sensor or last bill). A deleted reading stays in the list, marked with the day it was deleted. **Save as file (CSV)** exports the list. Readings saved before version 0.4.0 are listed without a source; only heating readings existed then, and deleted ones are gone.
+
+The log is your own record and is stored on your Home Assistant, so it does not prove anything by itself. If it may come to a dispute, also take a photo of the meter with its serial number and send it to yourself or your landlord.
 
 ## Warnings
 

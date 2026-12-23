@@ -7,7 +7,8 @@
 
 A card and integration for Home Assistant that shows how much each radiator **really** heats.
 If you drive Sonoff TRVZB valves with your own controller, the thermostat often says *idle* while the valve is still
-partly open. Valve Watch works out the real valve position per room, counts the heating time warns you when something looks wrong and shows how much heat every room uses, in kWh and, if you like, in euros.
+partly open. Valve Watch works out the real valve position per room, counts the heating time, warns you when something looks wrong and shows how much heat every room uses, in kWh and, if you like, in euros.
+It can also keep track of your water meters and tell you early whether the yearly utility bill will ask for more money.
 The card is available in **English and German**.
 
 <p align="center"><img src="docs/images/designs.gif" alt="The Valve Watch card: Classic, Modern and the Consumption view" width="400"></p>
@@ -20,6 +21,9 @@ The card is available in **English and German**.
 - **Heating time** for today, this week and this month, kept across restarts
 - **Consumption per room** and for the whole home: weighted by valve opening and radiator size, compared with last week and last month, also weather adjusted
 - **Heating costs** from your price per kWh, calibrated with the readings of your heat meter
+- **Water:** warm and cold water meters with use and cost (optional)
+- **Yearly forecast:** expected bill against your advance payments, before the bill arrives (optional)
+- **Reading log:** every meter reading with date and time, to save as a CSV file
 - **Weekly report** as a notification, with hints where to look
 - **Warnings:** window open, target reached but valve still open, no temperature rise, battery low, thermostat offline
 - **Sensors** per room and for the whole house, for your automations
@@ -50,7 +54,7 @@ The card loads itself, you do not have to add a dashboard resource. Valve Watch 
 
 ## Consumption and costs
 
-The card has a second tab, **Consumption**.
+The **Consumption** tab of the card shows the heating.
 
 <p align="center">
   <a href="docs/images/card-usage-light.png"><img src="docs/images/card-usage-light.png" alt="Consumption view, light theme" width="360"></a>
@@ -64,6 +68,27 @@ The card has a second tab, **Consumption**.
 3. Type the reading of your heat meter into the card, again after a few days of heating, and from then on whenever you like.
 
 Without meter readings the kWh are a rough estimate. How it works is in [Consumption](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md#consumption).
+
+## Water and yearly forecast
+
+<p align="center">
+  <a href="docs/images/card-water-light.png"><img src="docs/images/card-water-light.png" alt="Water view, light theme" width="360"></a>
+  <a href="docs/images/card-water-dark.png"><img src="docs/images/card-water-dark.png" alt="Water view, dark theme" width="360"></a>
+</p>
+<p align="center">
+  <a href="docs/images/card-year-light.png"><img src="docs/images/card-year-light.png" alt="Forecast view, light theme" width="360"></a>
+  <a href="docs/images/card-year-dark.png"><img src="docs/images/card-year-dark.png" alt="Forecast view, dark theme" width="360"></a>
+</p>
+
+<p align="center"><sub>The screenshots show invented sample data.</sub></p>
+
+Both tabs are off until you set them up:
+
+1. **Configure → Water:** switch it on and enter the price per m³ of water (with waste water), what heating the warm water costs per m³ and the fixed water costs.
+2. **Configure → Yearly forecast:** your monthly advance payment, the other costs on your bill and, from your last bill, the meter readings with the day they were read.
+3. Type today's readings into the card.
+
+The readings of your last bill let the forecast start right away. Details are in [Water and forecast](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md#water-and-yearly-forecast).
 
 ## Design
 
@@ -93,8 +118,8 @@ Every room is a tile with a colored edge: red for a warning, purple for heating 
 | --- | --- | --- |
 | `title` | Valve Watch | Heading of the card |
 | `design` | `auto` | `auto` (as in the settings), `classic` or `modern` |
-| `show_usage` | `true` | Show the **Consumption** tab |
-| `view` | `now` | Tab the card starts with: `now` or `usage` |
+| `show_usage` | `true` | Show the tabs **Consumption**, **Water** and **Year** |
+| `view` | `now` | Tab the card starts with: `now`, `usage`, `water` or `year` |
 | `show_timeline` | `true` | Show the timeline under each room |
 | `hours` | `24` | Length of the timeline in hours (6 to 72) |
 | `sort` | `default` | `default` (as set up), `valve` (most open first) or `name` |
@@ -111,6 +136,8 @@ YAML examples are in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/do
 | Change rooms | | Pick other thermostats or change the entities of a room |
 | Radiator sizes | 1000 W each | Width, height and type, or the power in W |
 | Costs and weather | empty | Price per kWh, fixed costs per year, heat meter sensor, outdoor temperature |
+| Water | off | Prices per m³, fixed costs, water meter sensors |
+| Yearly forecast | off | Advance payments, other costs, readings from the last bill |
 | Weekly report | off | Notify action, weekday and time |
 | Card design | Classic | **Classic** or **Modern**, see [Design](#design) |
 | Valve opening that counts as heating | 1 % | Below this a room is not counted as heating |

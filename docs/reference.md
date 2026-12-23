@@ -27,6 +27,9 @@ For the whole house:
 | `sensor.valve_watch_heating_cost_this_month` | Cost this month without fixed costs, unknown until a price is entered |
 | `number.valve_watch_heat_meter_reading` | Last meter reading; setting a value records a new one |
 | `button.valve_watch_delete_last_meter_reading` | Removes the last reading |
+| `number.valve_watch_warm_water_meter_reading` / `cold_water_...` | Water meter readings, only with water switched on |
+| `button.valve_watch_delete_last_warm_water_reading` / `..._cold_water_...` | Removes the last water reading |
+| `sensor.valve_watch_expected_additional_payment` | Forecast of the yearly bill, only with an advance payment entered |
 
 The exact IDs depend on your language and the room names, check **Settings → Devices & services → Valve Watch**. Valve Watch adds no services.
 

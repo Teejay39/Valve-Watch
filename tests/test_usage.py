@@ -66,7 +66,7 @@ def test_meter_cannot_run_backwards_and_typos_can_be_removed():
     with pytest.raises(ReadingTooLow):
         ledger.add_reading(NOW, 499)
     ledger.add_reading(NOW, 9000)
-    ledger.delete_last_reading()
+    ledger.delete_last_reading(NOW)
     assert [r["kwh"] for r in ledger.readings] == [500]
 
 
