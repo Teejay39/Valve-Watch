@@ -215,6 +215,48 @@ const hass = (lang = "de", withRooms = rooms) => ({
   p = await open({ version: "99.0.0", before: (win) => { win.document.body.innerHTML = "<input>"; win.document.querySelector("input").focus(); } });
   ck("not while typing", p.reloads() === 0);
 
+  // ---- registers only once Home Assistant is up
+  const early = new JSDOM("<!doctype html><body><home-assistant></home-assistant></body>", { runScripts: "outside-only", pretendToBeVisual: true }).window;
+  load(early);
+  ck("waits for <home-assistant>", !early.customElements.get("valve-watch-card"));
+  early.customElements.define("home-assistant", class extends early.HTMLElement {});
+  await wait(20);
+  ck("then registers card, editor and picker entry", !!early.customElements.get("valve-watch-card") && !!early.customElements.get("valve-watch-card-editor") && early.customCards.length === 1);
+
+  // ---- history after a restart of Home Assistant
+  const hw = makeWindow();
+  const ready = new Set();
+  const connection = {
+    addEventListener: (t, f) => t === "ready" && ready.add(f),
+    removeEventListener: (t, f) => ready.delete(f),
+    sendMessagePromise: async () => ({ version: fallback }),
+  };
+  let calls = 0;
+  let broken = false;
+  const good = hass("de").callWS;
+  const live = { ...hass("de"), connection, callWS: async (m) => { calls++; if (broken) throw new Error("unknown_command"); return good(m); } };
+  const hc = hw.document.createElement("valve-watch-card");
+  hc.setConfig({});
+  hw.document.body.appendChild(hc);
+  hc.hass = live;
+  await wait(20);
+  const strip = () => !!hc.shadowRoot.querySelector(".strip");
+  ck("history loaded", calls === 1 && strip());
+  broken = true;
+  ready.forEach((f) => f());
+  await wait(20);
+  ck("reconnect -> history asked again", calls === 2);
+  ck("failed request keeps the old history", strip());
+  broken = false;
+  await wait(5100);
+  ck("retry after 5 s", calls === 3 && strip());
+  hc.hass = { ...live, states: {} };
+  hc.hass = live;
+  await wait(20);
+  ck("integration back -> history asked again", calls === 4);
+  hc.remove();
+  ck("removed card stops listening", ![...ready].includes(hc._onReady));
+
   console.log(fails ? `\n${fails} FEHLER` : "\nALLE OK");
   process.exit(fails ? 1 : 0);
 })();

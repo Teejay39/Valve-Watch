@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- **Fixed:** After a restart of Home Assistant, the history bars of an open dashboard could stay old for up to five minutes, or disappear for that long if the history was not ready yet. The card now loads the history again as soon as it reconnects, and retries every 5 seconds until that works.
+- **Fixed:** The card now waits for Home Assistant to be ready before registering, so that older versions of Home Assistant cannot show "Configuration error" after opening a dashboard.
+
 ## 0.2.0
 
 - **New:** A second card design, **Modern**: every room is its own tile with an icon and a colored edge (red: warning, purple: heating while idle, orange: heating, green: valve closed, grey: off). The state of the house stands at the top, and on a wide card the rooms stand in two columns.
