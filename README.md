@@ -43,7 +43,7 @@ The card is available in **English and German**.
    A window contact and a battery sensor are optional.
 3. Edit your dashboard → **Add card → Valve Watch**
 
-The card loads itself, no dashboard resource needs to be added. After an update, open dashboards reload by themselves.
+The card loads itself, you do not have to add a dashboard resource. Valve Watch keeps one small entry (a `data:` address) under **Settings → Dashboards → ⋮ → Resources**, so that the card also appears on a dashboard opened while Home Assistant is still starting. Leave it there; deleting the integration removes it. After an update, open dashboards reload by themselves.
 
 ## Design
 

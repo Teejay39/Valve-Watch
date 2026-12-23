@@ -257,6 +257,15 @@ const hass = (lang = "de", withRooms = rooms) => ({
   hc.remove();
   ck("removed card stops listening", ![...ready].includes(hc._onReady));
 
+  // ---- loader in the dashboard resources: asks for the card until it is there
+  const py = fs.readFileSync(require("path").join(__dirname, "../../custom_components/valve_watch/resource.py"), "utf8");
+  const script = /_SCRIPT = f"""([\s\S]*?)"""/.exec(py)[1].replace("{MARKER}", "valve-watch-loader").replace("{LOADER_URL}", "/api/valve_watch/card.js");
+  const asked = [];
+  new Function("location", "setTimeout", "fake", script.replace("import(", "fake("))(
+    { origin: "http://ha.local" }, (f) => setTimeout(f, 1), async (url) => { asked.push(url); if (asked.length < 3) throw new Error("404"); });
+  await wait(30);
+  ck("loader retries with a new address until it works", asked.join(" ") === ["", "?try=1", "?try=2"].map((q) => "http://ha.local/api/valve_watch/card.js" + q).join(" "));
+
   console.log(fails ? `\n${fails} FEHLER` : "\nALLE OK");
   process.exit(fails ? 1 : 0);
 })();
