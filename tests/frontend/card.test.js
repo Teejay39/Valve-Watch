@@ -212,6 +212,24 @@ const hass = (lang = "de", withRooms = rooms) => ({
   ck("reload once the dialog is closed", p.reloads() === 1);
   p = await open({ version: "99.0.0", before: (win) => win.dispatchEvent(new win.Event("pointerdown")) });
   ck("not right after a touch", p.reloads() === 0);
+  const navigate = async (win, path) => {
+    if (path) win.history.pushState(null, "", path);
+    win.dispatchEvent(new win.CustomEvent("location-changed"));
+    await wait(20);
+  };
+  p = await open({ version: "99.0.0", before: (win) => win.dispatchEvent(new win.Event("pointerdown")) });
+  await navigate(p.window, "/lovelace/1");
+  ck("page change -> reload at once, even right after a click", p.reloads() === 1);
+  p = await open({ version: "99.0.0", before: (win) => win.dispatchEvent(new win.Event("pointerdown")) });
+  await navigate(p.window, "/lovelace/0?edit=1");
+  ck("page change into edit mode -> no reload", p.reloads() === 0);
+  p = await open({ version: fallback });
+  await navigate(p.window, "/lovelace/1");
+  ck("page change without update -> no reload", p.reloads() === 0);
+  p = await open({ version: "99.0.0", before: (win) => win.dispatchEvent(new win.Event("pointerdown")) });
+  await wait(5200);
+  ck("short pause after a click -> reload", p.reloads() === 1);
+
   p = await open({ version: "99.0.0", before: (win) => { win.document.body.innerHTML = "<input>"; win.document.querySelector("input").focus(); } });
   ck("not while typing", p.reloads() === 0);
 

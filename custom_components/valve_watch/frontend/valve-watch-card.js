@@ -5,21 +5,28 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.3.0";
+const FALLBACK_VERSION = "0.3.1";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- reload after an update
  * An open page (e.g. a wall tablet) keeps the old card. After every (re)connect the card asks for the
- * version of the integration. If that is newer, the page reloads once, as soon as nobody is disturbed. */
+ * version of the integration. If that is newer, the page reloads once, as soon as nobody is disturbed:
+ * on the next page change, or after a short pause on the dashboard. */
 const RELOAD_KEY = "valve-watch-reloaded-for";
 const liveCards = new Set(); // cards that are on the page right now
 let watchedConnection = null;
 let versionTimer = null;
 let reloadTimer = null;
-let lastInput = 0;
-for (const type of ["pointerdown", "keydown"]) {
-  window.addEventListener(type, () => (lastInput = Date.now()), { capture: true, passive: true });
+let pendingVersion = null; // newer version the page still has to reload for
+let busyUntil = 0;
+// Typing needs a longer pause than a tap, otherwise somebody who is just looking around would never get the new card
+for (const [type, pause] of [["pointerdown", 2000], ["keydown", 10000]]) {
+  window.addEventListener(type, () => (busyUntil = Math.max(busyUntil, Date.now() + pause)), { capture: true, passive: true });
 }
+// Changing the page is the best moment: nothing is in progress. Home Assistant fires this event on every navigation
+window.addEventListener("location-changed", () => {
+  if (pendingVersion) setTimeout(() => reloadWhenIdle(pendingVersion, true));
+});
 
 function isNewer(a, b) {
   const [x, y] = [a, b].map((v) => String(v || "").split(".").map((n) => parseInt(n, 10) || 0));
@@ -39,19 +46,22 @@ function reloadTried(version) {
 }
 
 /** Someone is using the page, typing, has a dialog open or edits the dashboard. */
-function reloadDisturbs() {
-  if (![...liveCards].some((card) => card.isConnected)) return true; // another page, e.g. settings
-  if (Date.now() - lastInput < 10000) return true;
+function reloadDisturbs(navigated) {
+  if (!navigated) {
+    if (![...liveCards].some((card) => card.isConnected)) return true; // another page, e.g. settings
+    if (Date.now() < busyUntil) return true;
+  }
   if (new URLSearchParams(location.search).has("edit") || history.state?.dialog) return true;
   let el = document.activeElement;
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
   return !!el && (el.isContentEditable || (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) && el.type !== "checkbox"));
 }
 
-function reloadWhenIdle(version) {
+function reloadWhenIdle(version, navigated = false) {
   clearTimeout(reloadTimer);
   if (reloadTried(version)) return;
-  if (reloadDisturbs()) {
+  pendingVersion = version;
+  if (reloadDisturbs(navigated)) {
     reloadTimer = setTimeout(() => reloadWhenIdle(version), 3000);
     return;
   }
