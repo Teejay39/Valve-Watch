@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import hashlib
 import logging
 from pathlib import Path
@@ -15,16 +16,30 @@ from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, FRONTEND_URL, LOADER_URL, VERSION
+from .const import (
+    DEFAULT_REPORT_DAY,
+    DEFAULT_REPORT_TIME,
+    DOMAIN,
+    FRONTEND_URL,
+    LOADER_URL,
+    OPT_REPORT_DAY,
+    OPT_REPORT_TARGET,
+    OPT_REPORT_TIME,
+    VERSION,
+    WEEKDAYS,
+)
 from .coordinator import ValveWatchCoordinator
 from .entity import hub_device
+from .report import build_report
 from .resource import async_add_resource, async_remove_resource
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["sensor", "binary_sensor"]
+PLATFORMS = ["sensor", "binary_sensor", "number", "button"]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -63,8 +78,41 @@ def ws_version(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
     connection.send_result(msg["id"], {"version": VERSION})
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/usage"})
+@callback
+def ws_usage(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Consumption data for the card."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "Valve Watch is not set up")
+        return
+    connection.send_result(msg["id"], entries[0].runtime_data.usage())
+
+
+def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
+    """Send the weekly report if a notify action is chosen."""
+    target = entry.options.get(OPT_REPORT_TARGET)
+    if not target:
+        return
+    day = entry.options.get(OPT_REPORT_DAY, DEFAULT_REPORT_DAY)
+    at = dt_util.parse_time(entry.options.get(OPT_REPORT_TIME, DEFAULT_REPORT_TIME))
+
+    async def send(now: datetime) -> None:
+        if WEEKDAYS[now.weekday()] != day:
+            return
+        domain, _, service = target.partition(".")
+        if not hass.services.has_service(domain, service):
+            _LOGGER.warning("Weekly report not sent, the action %s does not exist", target)
+            return
+        title, message = build_report(entry.runtime_data.usage(), hass.config.language)
+        await hass.services.async_call(domain, service, {"title": title, "message": message})
+
+    entry.async_on_unload(async_track_time_change(hass, send, hour=at.hour, minute=at.minute, second=0))
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Serve the dashboard card and load it into the frontend."""
+    websocket_api.async_register_command(hass, ws_usage)
     http = getattr(hass, "http", None)
     if http is None:
         _LOGGER.debug("HTTP not available, dashboard card not registered")
@@ -92,6 +140,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ValveWatchConfigEntry) -
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await async_add_resource(hass)
+    _schedule_report(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 

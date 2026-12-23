@@ -13,7 +13,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import PERCENTAGE, UnitOfTime
+from homeassistant.const import CURRENCY_EURO, PERCENTAGE, UnitOfEnergy, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -97,6 +97,11 @@ async def async_setup_entry(
         for room in coordinator.rooms
         for description in ROOM_SENSORS
     ]
+    entities.extend(RoomEnergySensor(coordinator, room) for room in coordinator.rooms)
+    entities.append(EnergyTodaySensor(coordinator))
+    entities.append(EnergyMonthSensor(coordinator))
+    entities.append(EnergyTotalSensor(coordinator))
+    entities.append(CostMonthSensor(coordinator))
     entities.append(HeatingRoomsSensor(coordinator))
     entities.append(WarningsSensor(coordinator))
     async_add_entities(entities)
@@ -186,3 +191,86 @@ class WarningsSensor(HubEntity, SensorEntity):
             for room in self.coordinator.rooms
             if self.coordinator.data and self.coordinator.data[room.key].warnings
         }
+
+
+class RoomEnergySensor(RoomEntity, SensorEntity):
+    """Estimated energy of one room today. Recalculated after every meter reading."""
+
+    _attr_translation_key = "energy_today"
+    _attr_icon = "mdi:lightning-bolt"
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator: ValveWatchCoordinator, room) -> None:
+        super().__init__(coordinator, room, "energy_today")
+
+    @property
+    def native_value(self) -> float:
+        return round(self.coordinator.today_kwh(self.room.key), 3)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"calibrated": self.coordinator.ledger.calibrated}
+
+
+class EnergyTodaySensor(HubEntity, SensorEntity):
+    """Estimated energy of all rooms today."""
+
+    _attr_translation_key = "energy_today"
+    _attr_icon = "mdi:lightning-bolt"
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator: ValveWatchCoordinator) -> None:
+        super().__init__(coordinator, "energy_today")
+
+    @property
+    def native_value(self) -> float:
+        return round(self.coordinator.today_kwh(), 3)
+
+
+class EnergyMonthSensor(EnergyTodaySensor):
+    """Estimated energy of all rooms this month."""
+
+    _attr_translation_key = "energy_month"
+
+    def __init__(self, coordinator: ValveWatchCoordinator) -> None:
+        HubEntity.__init__(self, coordinator, "energy_month")
+
+    @property
+    def native_value(self) -> float:
+        return round(self.coordinator.month_kwh(), 3)
+
+
+class EnergyTotalSensor(HubEntity, SensorEntity):
+    """Running estimate that only goes up, for the energy dashboard and statistics."""
+
+    _attr_translation_key = "energy_total"
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_suggested_display_precision = 1
+
+    def __init__(self, coordinator: ValveWatchCoordinator) -> None:
+        super().__init__(coordinator, "energy_total")
+
+    @property
+    def native_value(self) -> float:
+        return round(self.coordinator.ledger.energy_total, 3)
+
+
+class CostMonthSensor(HubEntity, SensorEntity):
+    """Usage cost of this month, without fixed costs. Unknown until a price is entered."""
+
+    _attr_translation_key = "cost_month"
+    _attr_icon = "mdi:currency-eur"
+    _attr_native_unit_of_measurement = CURRENCY_EURO
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, coordinator: ValveWatchCoordinator) -> None:
+        super().__init__(coordinator, "cost_month")
+
+    @property
+    def native_value(self) -> float | None:
+        price = self.coordinator.price
+        return None if price is None else round(self.coordinator.month_kwh() * price, 2)

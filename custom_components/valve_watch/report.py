@@ -1,0 +1,65 @@
+"""Weekly report as a notification."""
+
+from __future__ import annotations
+
+from typing import Any
+
+TEXT = {
+    "de": {
+        "title": "Valve Watch: deine Heizwoche",
+        "total": "Diese Woche: {kwh} kWh",
+        "rough": " (grob geschätzt)",
+        "cost": ", etwa {cost} €",
+        "up": "Bis gestern {p} % mehr als letzte Woche",
+        "down": "Bis gestern {p} % weniger als letzte Woche",
+        "weather": " (wetterbereinigt {p} %)",
+        "rooms": "Am meisten: {rooms}",
+        "hidden": "{room}: {p} % der Heizzeit unbemerkt, Schließwinkel prüfen.",
+        "top": "{room} braucht {p} % der Wärme.",
+        "more": "Trotz Wetterbereinigung {p} % mehr als in den sieben Tagen davor.",
+    },
+    "en": {
+        "title": "Valve Watch: your heating week",
+        "total": "This week: {kwh} kWh",
+        "rough": " (rough estimate)",
+        "cost": ", about {cost} €",
+        "up": "Up to yesterday {p} % more than last week",
+        "down": "Up to yesterday {p} % less than last week",
+        "weather": " (weather adjusted {p} %)",
+        "rooms": "Most: {rooms}",
+        "hidden": "{room}: {p} % of the heating time unnoticed, check the closing degree.",
+        "top": "{room} takes {p} % of the heat.",
+        "more": "Even weather adjusted {p} % more than in the seven days before.",
+    },
+}
+
+
+def build_report(usage: dict[str, Any], language: str) -> tuple[str, str]:
+    """Title and message from the usage data that also feeds the card."""
+    lang = "de" if language.lower().startswith("de") else "en"
+    t = TEXT[lang]
+
+    def num(value: float, digits: int = 1) -> str:
+        text = f"{value:.{digits}f}"
+        return text.replace(".", ",") if lang == "de" else text
+
+    week = usage["periods"]["week"]
+    first = t["total"].format(kwh=num(week["kwh"]))
+    if week["cost"] is not None:
+        first += t["cost"].format(cost=num(week["cost"], 2))
+    if not usage["calibrated"]:
+        first += t["rough"]
+    lines = [first]
+    if week["change"] is not None:
+        line = t["up" if week["change"] >= 0 else "down"].format(p=abs(week["change"]))
+        if week["change_weather"] is not None:
+            line += t["weather"].format(p=f"{week['change_weather']:+d}")
+        lines.append(line)
+    names = {room["key"]: room["name"] for room in usage["rooms"]}
+    ranked = sorted(week["rooms"].items(), key=lambda item: item[1]["kwh"], reverse=True)
+    top = [f"{names[key]} {num(values['kwh'])} kWh" for key, values in ranked[:3] if values["kwh"] > 0]
+    if top:
+        lines.append(t["rooms"].format(rooms=", ".join(top)))
+    for tip in usage["tips"]:
+        lines.append(t[tip["code"]].format(room=names.get(tip.get("room"), ""), p=tip["percent"]))
+    return t["title"], "\n".join(lines)

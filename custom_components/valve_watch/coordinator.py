@@ -8,26 +8,37 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_ON, STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_ON, STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfEnergy, UnitOfTemperature
 from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import EnergyConverter
 
 from .const import (
     CONF_BATTERY,
     CONF_CLIMATE,
     CONF_CLOSE,
     CONF_NAME,
+    CONF_HEIGHT,
     CONF_OPEN,
+    CONF_POWER,
     CONF_ROOMS,
+    CONF_TYPE,
+    CONF_WIDTH,
     CONF_WINDOW,
     DOMAIN,
+    OPT_FIXED,
+    OPT_METER,
+    OPT_OUTDOOR,
+    OPT_PRICE,
 )
 from .engine import RoomResult, RoomTracker, Snapshot, Thresholds
+from .usage import DEFAULT_WATTS, PERIODS, Ledger, ReadingTooLow, period_dates, radiator_watts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +56,7 @@ class RoomConfig:
     close_entity: str
     window_entity: str | None = None
     battery_entity: str | None = None
+    watts: float | None = None  # nominal power of the radiator, None = size not entered
 
     @property
     def entity_ids(self) -> list[str]:
@@ -72,6 +84,9 @@ def rooms_from_options(options: dict[str, Any]) -> list[RoomConfig]:
                 close_entity=raw[CONF_CLOSE],
                 window_entity=raw.get(CONF_WINDOW) or None,
                 battery_entity=raw.get(CONF_BATTERY) or None,
+                watts=radiator_watts(
+                    raw.get(CONF_WIDTH), raw.get(CONF_HEIGHT), raw.get(CONF_TYPE), raw.get(CONF_POWER)
+                ),
             )
         )
     return rooms
@@ -111,6 +126,9 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         thresholds = Thresholds.from_options(entry.options)
         self.trackers: dict[str, RoomTracker] = {r.key: RoomTracker(thresholds) for r in self.rooms}
         self._store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}")
+        self.ledger = Ledger()
+        self._usage_store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.usage")
+        self._temperature_at: str | None = None
 
     # ------------------------------------------------------------------ lifecycle
     async def async_start(self) -> None:
@@ -119,6 +137,7 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         now = dt_util.now()
         for room in self.rooms:
             self.trackers[room.key].restore(stored.get(room.key), now)
+        self.ledger.restore(await self._usage_store.async_load())
         await self.async_refresh()
 
         ids = sorted({e for room in self.rooms for e in room.entity_ids})
@@ -129,6 +148,7 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
     async def async_shutdown(self) -> None:
         """Persist counters and stop."""
         await self._store.async_save(self._data_to_save())
+        await self._usage_store.async_save(self.ledger.to_dict())
         await super().async_shutdown()
 
     @callback
@@ -164,8 +184,110 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
     async def _async_update_data(self) -> dict[str, RoomResult]:
         now = dt_util.now()
         results = {room.key: self.trackers[room.key].update(now, self.snapshot(room)) for room in self.rooms}
+        self._book(now, results)
         self._store.async_delay_save(self._data_to_save, 60)
+        self._usage_store.async_delay_save(self.ledger.to_dict, 60)
         return results
+
+    def _book(self, now, results: dict[str, RoomResult]) -> None:
+        """Write what happened since the last update into the consumption ledger."""
+        for room in self.rooms:
+            self.ledger.add(now, room.key, *self.trackers[room.key].step, room.watts or DEFAULT_WATTS)
+        # one outdoor sample per 10 minutes, so that busy hours do not weigh more
+        slot = now.strftime("%Y-%m-%d %H:") + str(now.minute // 10)
+        temperature = self._outdoor_temperature()
+        if temperature is not None and slot != self._temperature_at:
+            self._temperature_at = slot
+            self.ledger.add_temperature(now, temperature)
+        self._read_meter(now)
+
+    def _read_meter(self, now) -> None:
+        """Take over the reading of a meter sensor once a day."""
+        entity_id = self.config_entry.options.get(OPT_METER)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        value = _number(state)
+        if value is None or value <= 0:
+            return
+        unit = state.attributes.get("unit_of_measurement")
+        if unit not in EnergyConverter.VALID_UNITS:
+            return
+        value = EnergyConverter.convert(value, unit, UnitOfEnergy.KILO_WATT_HOUR)
+        last = self.ledger.readings[-1] if self.ledger.readings else None
+        if last and (last["ts"][:10] >= now.date().isoformat() or value < last["kwh"]):
+            return
+        self.ledger.add_reading(now, value)
+
+    def _outdoor_temperature(self) -> float | None:
+        entity_id = self.config_entry.options.get(OPT_OUTDOOR)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        if state is None:
+            return None
+        if state.domain == "weather":
+            value = _attr_number(state.attributes.get("temperature"))
+            unit = state.attributes.get("temperature_unit")
+        else:
+            value = _number(state)
+            unit = state.attributes.get("unit_of_measurement")
+        if value is not None and unit == UnitOfTemperature.FAHRENHEIT:
+            value = (value - 32) / 1.8
+        return value
+
+    # ------------------------------------------------------------------ meter and consumption
+    async def async_add_reading(self, kwh: float) -> None:
+        await self.async_refresh()  # book everything up to now first
+        try:
+            self.ledger.add_reading(dt_util.now(), kwh)
+        except ReadingTooLow as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="reading_too_low") from err
+        await self._usage_store.async_save(self.ledger.to_dict())
+        self.async_update_listeners()
+
+    async def async_delete_reading(self) -> None:
+        self.ledger.delete_last_reading()
+        await self._usage_store.async_save(self.ledger.to_dict())
+        self.async_update_listeners()
+
+    @property
+    def price(self) -> float | None:
+        """Price in EUR per kWh, None if not entered."""
+        cents = self.config_entry.options.get(OPT_PRICE)
+        return float(cents) / 100 if cents else None
+
+    def usage(self) -> dict[str, Any]:
+        """Everything about consumption, for the card and the weekly report."""
+        today = dt_util.now().date()
+        keys = [room.key for room in self.rooms]
+        price = self.price
+        periods: dict[str, Any] = {}
+        for period in PERIODS:
+            data = self.ledger.period(today, period, keys)
+            data["cost"] = None if price is None else data["kwh"] * price
+            for values in data["rooms"].values():
+                values["cost"] = None if price is None else values["kwh"] * price
+            periods[period] = data
+        readings = self.ledger.readings
+        return {
+            "periods": periods,
+            "chart": self.ledger.chart(today, keys),
+            "tips": self.ledger.tips(today, keys),
+            "rooms": [{"key": r.key, "name": r.name, "sized": r.watts is not None} for r in self.rooms],
+            "calibrated": self.ledger.calibrated,
+            "price": price,
+            "fixed_per_year": self.config_entry.options.get(OPT_FIXED) or None,
+            "reading": {"kwh": readings[-1]["kwh"], "ts": readings[-1]["ts"]} if readings else None,
+            "reading_entity": self.entity_id_for("number", f"{self.config_entry.entry_id}_meter_reading"),
+        }
+
+    def today_kwh(self, room: str | None = None) -> float:
+        return self._kwh("day", room)
+
+    def month_kwh(self) -> float:
+        return self._kwh("month", None)
+
+    def _kwh(self, period: str, room: str | None) -> float:
+        today = dt_util.now().date()
+        keys = [room] if room else [r.key for r in self.rooms]
+        return self.ledger.totals_for(period_dates(today, period), keys)["kwh"]
 
     # ------------------------------------------------------------------ helpers for entities
     def entity_id_for(self, platform: str, unique_id: str) -> str | None:

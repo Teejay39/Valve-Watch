@@ -5,7 +5,7 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.2.2";
+const FALLBACK_VERSION = "0.3.0";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- reload after an update
@@ -141,6 +141,36 @@ const TEXT = {
     ed_design_auto: "wie in den Einstellungen",
     ed_design_classic: "Klassisch",
     ed_design_modern: "Modern",
+    tab_now: "Jetzt",
+    tab_usage: "Verbrauch",
+    period_day: "Heute",
+    period_week: "Woche",
+    period_month: "Monat",
+    yesterday: (v) => `Gestern: ${v}`,
+    vs_week: (p) => `Bis gestern ${p} % zur Vorwoche`,
+    vs_month: (p) => `Bis gestern ${p} % zum Vormonat`,
+    weather_adj: (p) => `wetterbereinigt ${p} %`,
+    heated: (d) => `Heizzeit aller Räume: ${d}`,
+    fixed: (v) => `zuzüglich Grundkosten, etwa ${v} im Monat`,
+    chart_title: "Letzte 14 Tage (kWh)",
+    outdoor: (t) => `außen Ø ${t} °C`,
+    by_room: "Nach Räumen",
+    tips: "Tipps",
+    tip_room_hidden: (r, p) => `${r}: ${p} % der Heizzeit unbemerkt. Schließwinkel prüfen.`,
+    tip_room_top: (r, p) => `${r} braucht ${p} % der Wärme.`,
+    tip_more: (p) => `Auch wetterbereinigt ${p} % mehr als in den 7 Tagen davor.`,
+    tip_sizes: "Für eine bessere Verteilung die Heizkörpergrößen in den Einstellungen eintragen.",
+    meter: "Zählerstand",
+    meter_last: (v, d) => `Zuletzt ${v} am ${d}`,
+    meter_none: "Noch kein Zählerstand",
+    meter_save: "Speichern",
+    meter_saved: "Gespeichert",
+    meter_low: "Kleiner als der letzte Stand",
+    meter_bad: "Bitte eine Zahl eingeben",
+    rough: "Grob geschätzt. Genauer wird es mit zwei Zählerständen im Abstand von ein paar Tagen Heizen.",
+    loading: "Lädt …",
+    ed_view: "Startansicht",
+    ed_usage: "Reiter „Verbrauch“ anzeigen",
     description: "Zeigt, wie stark jeder Heizkörper wirklich heizt.",
   },
   en: {
@@ -202,6 +232,36 @@ const TEXT = {
     ed_design_auto: "as in the settings",
     ed_design_classic: "Classic",
     ed_design_modern: "Modern",
+    tab_now: "Now",
+    tab_usage: "Consumption",
+    period_day: "Today",
+    period_week: "Week",
+    period_month: "Month",
+    yesterday: (v) => `Yesterday: ${v}`,
+    vs_week: (p) => `Up to yesterday ${p} % vs. last week`,
+    vs_month: (p) => `Up to yesterday ${p} % vs. last month`,
+    weather_adj: (p) => `weather adjusted ${p} %`,
+    heated: (d) => `Heating time of all rooms: ${d}`,
+    fixed: (v) => `plus fixed costs, about ${v} per month`,
+    chart_title: "Last 14 days (kWh)",
+    outdoor: (t) => `outdoors avg ${t} °C`,
+    by_room: "By room",
+    tips: "Hints",
+    tip_room_hidden: (r, p) => `${r}: ${p} % of the heating time unnoticed. Check the closing degree.`,
+    tip_room_top: (r, p) => `${r} takes ${p} % of the heat.`,
+    tip_more: (p) => `Even weather adjusted ${p} % more than in the 7 days before.`,
+    tip_sizes: "Enter the radiator sizes in the settings for a better split.",
+    meter: "Meter reading",
+    meter_last: (v, d) => `Last ${v} on ${d}`,
+    meter_none: "No reading yet",
+    meter_save: "Save",
+    meter_saved: "Saved",
+    meter_low: "Lower than the last reading",
+    meter_bad: "Please enter a number",
+    rough: "Rough estimate. It gets accurate with two meter readings, a few days of heating apart.",
+    loading: "Loading …",
+    ed_view: "Start view",
+    ed_usage: "Show the Consumption tab",
     description: "Shows how much each radiator really heats.",
   },
 };
@@ -264,6 +324,30 @@ const STYLE = `
   .tip { position: fixed; z-index: 10; pointer-events: none; padding: 4px 8px; border-radius: 6px; font-size: .75rem;
          background: var(--primary-text-color); color: var(--card-background-color, #fff); white-space: nowrap; display: none; }
   @media (prefers-reduced-motion: reduce) { .bar i, .chev { transition: none; } }
+  .tabs, .periods { display: flex; gap: 4px; padding: 3px; margin: 8px 0 10px; border-radius: 999px; background: var(--secondary-background-color, rgba(127,127,127,.1)); }
+  .tabs button, .periods button { all: unset; flex: 1; text-align: center; padding: 5px 8px; border-radius: 999px; cursor: pointer;
+          font-size: .875rem; color: var(--secondary-text-color); }
+  .tabs button.on, .periods button.on { background: var(--card-background-color, #fff); color: var(--primary-text-color); font-weight: 500;
+          box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .tabs button:focus-visible, .periods button:focus-visible { outline: 2px solid var(--primary-color); }
+  :host([dark]) .tabs button.on, :host([dark]) .periods button.on { background: color-mix(in srgb, var(--primary-text-color) 18%, transparent); }
+  .u-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+  .u-big b { font-size: 2rem; font-weight: 600; line-height: 1.2; }
+  .u-big span { font-size: 1.25rem; }
+  .u-sub { font-size: .8125rem; color: var(--secondary-text-color); margin-top: 2px; }
+  .u h3 { margin: 16px 0 8px; font-size: .875rem; font-weight: 600; color: var(--primary-text-color); }
+  .u-chart { display: flex; align-items: flex-end; gap: 3px; height: 64px; }
+  .u-chart b { flex: 1 1 0; border-radius: 3px 3px 0 0; background: var(--hc-heat); min-height: 2px; }
+  .u-chart b.none { background: var(--hc-track); }
+  .u-chart b:hover { outline: 2px solid var(--primary-text-color); outline-offset: 1px; }
+  .u-room { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-bottom: 8px; font-size: .875rem; color: var(--primary-text-color); }
+  .u-room span:nth-child(2) { font-variant-numeric: tabular-nums; }
+  .u-room .bar { grid-column: 1 / -1; margin: 0; }
+  .u ul { margin: 0; padding-left: 18px; font-size: .875rem; color: var(--primary-text-color); }
+  .u-meter { display: flex; gap: 8px; margin-top: 8px; }
+  .u-meter input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--hc-track); font: inherit;
+          background: transparent; color: var(--primary-text-color); }
+  .u-meter button { padding: 8px 16px; border: 0; border-radius: 8px; font: inherit; cursor: pointer; background: var(--hc-heat); color: #fff; }
 `;
 
 /* Design "Modern": one tile per room. Only added to the card when it is in use, Classic stays as it is. */
@@ -320,15 +404,24 @@ class ValveWatchCard extends HTMLElement {
     this._onReady = () => {
       this._histAt = 0;
       this._histFails = 0;
+      this._usageAt = 0;
       this._loadHistory();
     };
     this._sig = "";
+    this._view = null; // "now" or "usage", chosen by a tab
+    this._period = "week";
+    this._usage = null;
+    this._usageAt = 0;
+    this._usageBusy = false;
+    this._input = ""; // typed meter reading, kept across renders
+    this._meterNote = "";
     this.attachShadow({ mode: "open" });
   }
 
   // ------------------------------------------------------------------ HA card API
   setConfig(config) {
-    this._config = { show_timeline: true, hours: 24, sort: "default", design: "auto", ...config };
+    this._config = { show_timeline: true, hours: 24, sort: "default", design: "auto", view: "now", show_usage: true, ...config };
+    this._view = null;
     this._sig = "";
     this._render();
   }
@@ -381,6 +474,7 @@ class ValveWatchCard extends HTMLElement {
       this._sig = sig;
       this._render();
     }
+    if (data && this._shown() === "usage" && Date.now() - this._usageAt > 60 * 1000) this._loadUsage();
     if (!data) this._histAt = 0; // integration is (re)starting: load again as soon as it is back
     else if (Date.now() - this._histAt > 5 * 60 * 1000) this._loadHistory();
   }
@@ -503,6 +597,127 @@ class ValveWatchCard extends HTMLElement {
     });
   }
 
+  // ------------------------------------------------------------------ consumption
+  _shown() {
+    if (this._config?.show_usage === false) return "now";
+    return this._view || (this._config?.view === "usage" ? "usage" : "now");
+  }
+
+  async _loadUsage() {
+    if (this._usageBusy || !this._hass?.callWS) return;
+    this._usageBusy = true;
+    this._usageAt = Date.now();
+    try {
+      this._usage = await this._hass.callWS({ type: "valve_watch/usage" });
+    } catch (err) {
+      // Valve Watch is starting or restarting: keep what is shown, try again with the next update
+      this._usageAt = Date.now() - 55 * 1000;
+    } finally {
+      this._usageBusy = false;
+    }
+    if (this._shown() === "usage") this._render();
+  }
+
+  _kwh(value) {
+    return `${this._num(value, value < 10 ? 1 : 0)} kWh`;
+  }
+
+  _eur(value) {
+    return new Intl.NumberFormat(this._lang(), { style: "currency", currency: "EUR" }).format(value);
+  }
+
+  _signed(value) {
+    return (value > 0 ? "+" : value < 0 ? "−" : "±") + Math.abs(value);
+  }
+
+  _usageBody() {
+    const t = this._t();
+    const u = this._usage;
+    if (!u) return `<div class="empty">${esc(t.loading)}</div>`;
+    const p = u.periods[this._period];
+    const names = Object.fromEntries(u.rooms.map((r) => [r.key, r.name]));
+    const approx = u.calibrated ? "" : "≈ ";
+
+    const compare = [];
+    if (this._period === "day" && p.previous_kwh !== null) compare.push(t.yesterday(this._kwh(p.previous_kwh)));
+    if (p.change !== null) compare.push((this._period === "week" ? t.vs_week : t.vs_month)(this._signed(p.change)));
+    if (p.change_weather !== null) compare.push(t.weather_adj(this._signed(p.change_weather)));
+
+    const periods = ["day", "week", "month"]
+      .map((k) => `<button data-period="${k}" class="${k === this._period ? "on" : ""}" aria-pressed="${k === this._period}">${esc(t["period_" + k])}</button>`)
+      .join("");
+
+    const max = Math.max(0.1, ...u.chart.map((d) => d.kwh || 0));
+    const chart = u.chart
+      .map((d) => {
+        const day = new Date(d.date + "T12:00:00").toLocaleDateString(this._lang(), { weekday: "short", day: "numeric", month: "numeric" });
+        const tip = `${day} · ${d.kwh === null ? t.tip_nodata : this._kwh(d.kwh)}${d.temp === null ? "" : " · " + t.outdoor(this._num(d.temp))}`;
+        return `<b class="${d.kwh === null ? "none" : ""}" style="height:${Math.round(((d.kwh || 0) / max) * 100)}%" data-tip="${esc(tip)}"></b>`;
+      })
+      .join("");
+
+    const ranked = Object.entries(p.rooms).sort((a, b) => b[1].kwh - a[1].kwh);
+    const top = Math.max(0.001, ranked[0]?.[1].kwh || 0);
+    const rooms = ranked
+      .map(([key, v]) => {
+        const share = p.kwh > 0 ? Math.round((v.kwh / p.kwh) * 100) : 0;
+        const money = v.cost === null ? "" : ` · ${this._eur(v.cost)}`;
+        return `<div class="u-room"><span>${esc(names[key])}</span><span>${esc(`${this._kwh(v.kwh)}${money} · ${share} %`)}</span>
+          <div class="bar"><i style="width:${Math.round((v.kwh / top) * 100)}%"></i></div></div>`;
+      })
+      .join("");
+
+    const tips = u.tips.map((tip) => {
+      if (tip.code === "hidden") return t.tip_room_hidden(names[tip.room], tip.percent);
+      if (tip.code === "top") return t.tip_room_top(names[tip.room], tip.percent);
+      return t.tip_more(tip.percent);
+    });
+    if (u.rooms.some((r) => !r.sized)) tips.push(t.tip_sizes);
+
+    const last = u.reading
+      ? t.meter_last(`${this._num(u.reading.kwh, 3)} kWh`, new Date(u.reading.ts).toLocaleDateString(this._lang()))
+      : t.meter_none;
+
+    return `<div class="u">
+      <div class="periods">${periods}</div>
+      <div class="u-big"><b>${esc(approx + this._kwh(p.kwh))}</b>${p.cost === null ? "" : `<span>${esc(approx + this._eur(p.cost))}</span>`}</div>
+      ${compare.length ? `<div class="u-sub u-compare">${esc(compare.join(" · "))}</div>` : ""}
+      <div class="u-sub">${esc(t.heated(this._dur(p.heat_min)))}</div>
+      ${this._period === "month" && u.fixed_per_year && u.price !== null ? `<div class="u-sub">${esc(t.fixed(this._eur(u.fixed_per_year / 12)))}</div>` : ""}
+      <h3>${esc(t.chart_title)}</h3><div class="u-chart">${chart}</div>
+      <h3>${esc(t.by_room)}</h3>${rooms}
+      ${tips.length ? `<h3>${esc(t.tips)}</h3><ul class="u-tips">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      <h3>${esc(t.meter)}</h3>
+      <div class="u-sub">${esc(last)}</div>
+      <div class="u-meter"><input type="text" inputmode="decimal" aria-label="${esc(t.meter)} (kWh)" placeholder="kWh" value="${esc(this._input)}"><button class="u-save">${esc(t.meter_save)}</button></div>
+      <div class="u-sub u-note">${esc(this._meterNote ? t[this._meterNote] : "")}</div>
+      ${u.calibrated ? "" : `<div class="u-sub">${esc(t.rough)}</div>`}
+    </div>`;
+  }
+
+  /** "12345", "12.345,5" and "12,345.5" are all fine. */
+  static parseReading(text) {
+    let s = String(text).replace(/[\s]|kwh/gi, "");
+    if (s.includes(",") && s.lastIndexOf(",") > s.lastIndexOf(".")) s = s.replace(/\./g, "").replace(",", ".");
+    else s = s.replace(/,/g, "");
+    return /^\d+(\.\d+)?$/.test(s) ? Number(s) : null;
+  }
+
+  async _saveReading() {
+    const u = this._usage;
+    const value = ValveWatchCard.parseReading(this._input);
+    if (value === null) this._meterNote = "meter_bad";
+    else if (u.reading && value < u.reading.kwh) this._meterNote = "meter_low";
+    else {
+      await this._hass.callService("number", "set_value", { entity_id: u.reading_entity, value });
+      this._input = "";
+      this._meterNote = "meter_saved";
+      this._usageAt = 0;
+      await this._loadUsage();
+    }
+    this._render();
+  }
+
   // ------------------------------------------------------------------ formatting
   _num(value, digits = 1) {
     if (value === null || value === undefined) return "–";
@@ -534,11 +749,23 @@ class ValveWatchCard extends HTMLElement {
     const t = this._t();
     const data = this._data();
     const modern = !!data && this._design() === "modern";
+    const usage = !!data && this._shown() === "usage";
+    // do not rebuild the card under the cursor while the meter reading is typed
+    if (usage && this.shadowRoot.activeElement?.tagName === "INPUT") return;
+    const tabs =
+      this._config.show_usage === false
+        ? ""
+        : `<div class="tabs">${["now", "usage"]
+            .map((v) => `<button data-view="${v}" class="${v === this._shown() ? "on" : ""}" aria-pressed="${v === this._shown()}">${esc(t["tab_" + v])}</button>`)
+            .join("")}</div>`;
     let body;
     if (!data) {
       body = `<div class="empty">${esc(t.no_entity)}</div>`;
+    } else if (usage) {
+      const title = `<div class="top"><h2>${esc(this._config.title || t.title)}</h2></div>`;
+      body = `${modern ? `<div class="vc">${title}</div>` : title}${tabs}${this._usageBody()}`;
     } else if (modern) {
-      body = this._modernBody(data);
+      body = this._modernBody(data, tabs);
     } else {
       const heating = data.rooms.filter((r) => r.heating).length;
       const hidden = data.rooms.filter((r) => r.hidden).length;
@@ -553,7 +780,7 @@ class ValveWatchCard extends HTMLElement {
         this._config.show_timeline !== false && this._hist
           ? `<p class="hint">${esc(t.timeline(this._hist.hours))}</p>`
           : "";
-      body = `<div class="top"><h2>${esc(this._config.title || t.title)}</h2><div class="chips">${chips}</div></div>${hint}${data.rooms
+      body = `<div class="top"><h2>${esc(this._config.title || t.title)}</h2><div class="chips">${chips}</div></div>${tabs}${hint}${data.rooms
         .map((r) => this._room(r))
         .join("")}`;
     }
@@ -601,7 +828,7 @@ class ValveWatchCard extends HTMLElement {
   }
 
   // ------------------------------------------------------------------ design "Modern"
-  _modernBody(data) {
+  _modernBody(data, tabs = "") {
     const t = this._t();
     const heating = data.rooms.filter((r) => r.heating).length;
     const hidden = data.rooms.filter((r) => r.hidden).length;
@@ -617,7 +844,7 @@ class ValveWatchCard extends HTMLElement {
     const hint =
       this._config.show_timeline !== false && this._hist ? `<p class="hint">${esc(t.timeline(this._hist.hours))}</p>` : "";
     return `<div class="vc"><div class="top"><div><h2>${esc(this._config.title || t.title)}</h2><span class="meta">${esc(meta)}</span></div>
-      <span class="pill ${state}">${esc(text)}</span></div>${hint}<div class="rooms">${data.rooms.map((r) => this._tile(r)).join("")}</div></div>`;
+      <span class="pill ${state}">${esc(text)}</span></div>${tabs}${hint}<div class="rooms">${data.rooms.map((r) => this._tile(r)).join("")}</div></div>`;
   }
 
   _tile(r) {
@@ -698,8 +925,33 @@ class ValveWatchCard extends HTMLElement {
         this._render();
       });
     });
+    root.querySelectorAll(".tabs button").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        this._view = btn.dataset.view;
+        this._meterNote = "";
+        this._render();
+        if (this._view === "usage") this._loadUsage();
+      })
+    );
+    root.querySelectorAll(".periods button").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        this._period = btn.dataset.period;
+        this._render();
+      })
+    );
+    const input = root.querySelector(".u-meter input");
+    input?.addEventListener("input", () => (this._input = input.value));
+    input?.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Enter") return;
+      input.blur();
+      this._saveReading();
+    });
+    root.querySelector(".u-save")?.addEventListener("click", () => {
+      root.activeElement?.blur?.();
+      this._saveReading();
+    });
     const tip = root.querySelector(".tip");
-    root.querySelectorAll(".strip b").forEach((bar) => {
+    root.querySelectorAll(".strip b, .u-chart b").forEach((bar) => {
       const show = () => {
         const rect = bar.getBoundingClientRect();
         tip.textContent = bar.dataset.tip;
@@ -739,10 +991,23 @@ class ValveWatchCardEditor extends HTMLElement {
       this.appendChild(this._form);
     }
     this._form.hass = this._hass;
-    this._form.data = { show_timeline: true, hours: 24, sort: "default", design: "auto", ...this._config };
+    this._form.data = { show_timeline: true, hours: 24, sort: "default", design: "auto", view: "now", show_usage: true, ...this._config };
     this._form.schema = [
       { name: "title", selector: { text: {} } },
       { name: "entity", selector: { entity: { domain: "sensor" } } },
+      { name: "show_usage", selector: { boolean: {} } },
+      {
+        name: "view",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "now", label: t.tab_now },
+              { value: "usage", label: t.tab_usage },
+            ],
+          },
+        },
+      },
       { name: "show_timeline", selector: { boolean: {} } },
       { name: "hours", selector: { number: { min: 6, max: 72, step: 6, mode: "box", unit_of_measurement: "h" } } },
       {
@@ -768,7 +1033,7 @@ class ValveWatchCardEditor extends HTMLElement {
         },
       },
     ];
-    const labels = { design: t.ed_design, title: t.ed_title, entity: t.ed_entity, show_timeline: t.ed_timeline, hours: t.ed_hours, sort: t.ed_sort };
+    const labels = { view: t.ed_view, show_usage: t.ed_usage, design: t.ed_design, title: t.ed_title, entity: t.ed_entity, show_timeline: t.ed_timeline, hours: t.ed_hours, sort: t.ed_sort };
     this._form.computeLabel = (schema) => labels[schema.name] || schema.name;
   }
 }
