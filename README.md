@@ -10,7 +10,7 @@ If you drive Sonoff TRVZB valves with your own controller, the thermostat often 
 partly open. Valve Watch works out the real valve position per room, counts the heating time warns you when something looks wrong and shows how much heat every room uses, in kWh and, if you like, in euros.
 The card is available in **English and German**.
 
-<p align="center"><img src="docs/images/designs.gif" alt="The designs of the Valve Watch card: Classic and Modern" width="400"></p>
+<p align="center"><img src="docs/images/designs.gif" alt="The Valve Watch card: Classic, Modern and the Consumption view" width="400"></p>
 
 ## Features
 
