@@ -5,7 +5,8 @@
     "http",
     "frontend",
     "recorder",
-    "history"
+    "history",
+    "lovelace"
   ],
   "codeowners": [
     "@Teejay39"
@@ -17,5 +18,5 @@
   "issue_tracker": "https://github.com/Teejay39/Valve-Watch/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.2.1"
+  "version": "0.2.2"
 }

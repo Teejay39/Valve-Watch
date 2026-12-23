@@ -20,6 +20,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN, FRONTEND_URL, LOADER_URL, VERSION
 from .coordinator import ValveWatchCoordinator
 from .entity import hub_device
+from .resource import async_add_resource, async_remove_resource
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -90,6 +91,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ValveWatchConfigEntry) -
     dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **hub_device(entry.entry_id))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    await async_add_resource(hass)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 
@@ -100,6 +102,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ValveWatchConfigEntry) 
     if unloaded:
         await entry.runtime_data.async_shutdown()
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
+    """The integration was deleted."""
+    await async_remove_resource(hass)
 
 
 async def _async_reload(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- **Fixed:** A dashboard opened or reloaded while Home Assistant was still starting showed "Configuration error" until you reloaded it. The card now appears by itself as soon as Valve Watch is ready. For this, Valve Watch adds one entry under **Settings → Dashboards → ⋮ → Resources** (a `data:` address); deleting the integration removes it. It takes effect from the second start after the update.
+
 ## 0.2.1
 
 - **Fixed:** After a restart of Home Assistant, the history bars of an open dashboard could stay old for up to five minutes, or disappear for that long if the history was not ready yet. The card now loads the history again as soon as it reconnects, and retries every 5 seconds until that works.
