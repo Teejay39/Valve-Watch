@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- **New:** A **Consumption** tab in the card: energy today, this week and this month per room and for the whole home, a chart of the last 14 days and the comparison with last week or month, also weather adjusted. A valve that is only slightly open now counts less than a fully open one, and large radiators count more (**Configure → Radiator sizes**).
+- **New:** Heating costs from your price per kWh, and the readings of your heat meter to turn the estimate into real kWh. Readings are typed into the card or taken from a meter sensor.
+- **New:** A weekly report as a notification, and hints such as a room that heats mostly unnoticed.
+- **New:** Sensors for energy and cost, a number to enter the meter reading and a button to delete the last one.
+
 ## 0.2.2
 
 - **Fixed:** A dashboard opened or reloaded while Home Assistant was still starting showed "Configuration error" until you reloaded it. The card now appears by itself as soon as Valve Watch is ready. For this, Valve Watch adds one entry under **Settings → Dashboards → ⋮ → Resources** (a `data:` address); deleting the integration removes it. It takes effect from the second start after the update.

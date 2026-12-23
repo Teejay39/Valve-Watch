@@ -40,6 +40,9 @@
         "title": "Valve Watch",
         "menu_options": {
           "rooms_select": "Räume ändern",
+          "sizes": "Heizkörpergrößen",
+          "costs": "Kosten und Wetter",
+          "report": "Wochenbericht",
           "warnings": "Warnungen und Grenzwerte",
           "design": "Kartendesign"
         }
@@ -89,6 +92,39 @@
         "data_description": {
           "card_design": "Klassisch ist die bekannte Liste. Modern zeigt jeden Raum als eigene Kachel."
         }
+      },
+      "size": {
+        "title": "{room} ({progress})",
+        "description": "Größe des Heizkörpers. Breite, Höhe und Typ messen, **oder** die Leistung vom Datenblatt eintragen. Leer lassen geht auch, dann wird mit 1000 W gerechnet.",
+        "data": {
+          "width_cm": "Breite",
+          "height_cm": "Höhe",
+          "radiator_type": "Typ",
+          "power_w": "Leistung (ersetzt die Maße)"
+        }
+      },
+      "costs": {
+        "title": "Kosten und Wetter",
+        "description": "Alles freiwillig. Den Preis findest du in deiner Heizkostenabrechnung.",
+        "data": {
+          "price_ct": "Preis pro kWh (verbrauchsabhängig)",
+          "fixed_per_year": "Grundkosten pro Jahr",
+          "outdoor_entity": "Außentemperatur",
+          "meter_entity": "Wärmezähler (Sensor)"
+        },
+        "data_description": {
+          "outdoor_entity": "Sensor oder Wetter-Entität, für den wetterbereinigten Vergleich.",
+          "meter_entity": "Falls dein Zähler automatisch ausgelesen wird: Valve Watch übernimmt einmal am Tag den Stand."
+        }
+      },
+      "report": {
+        "title": "Wochenbericht",
+        "description": "Einmal pro Woche eine Benachrichtigung mit Verbrauch, Vergleich und Tipps. Ohne Ziel wird nichts geschickt.",
+        "data": {
+          "report_notify": "Senden an (notify-Aktion)",
+          "report_day": "Wochentag",
+          "report_time": "Uhrzeit"
+        }
       }
     },
     "error": {
@@ -118,6 +154,18 @@
       },
       "warnings": {
         "name": "Warnungen"
+      },
+      "energy_today": {
+        "name": "Heizenergie heute"
+      },
+      "energy_month": {
+        "name": "Heizenergie Monat"
+      },
+      "energy_total": {
+        "name": "Heizenergie gesamt"
+      },
+      "cost_month": {
+        "name": "Heizkosten Monat"
       }
     },
     "binary_sensor": {
@@ -130,6 +178,16 @@
       "problem": {
         "name": "Warnung"
       }
+    },
+    "number": {
+      "meter_reading": {
+        "name": "Zählerstand Wärmemenge"
+      }
+    },
+    "button": {
+      "delete_reading": {
+        "name": "Letzten Zählerstand löschen"
+      }
     }
   },
   "selector": {
@@ -138,6 +196,30 @@
         "classic": "Klassisch",
         "modern": "Modern"
       }
+    },
+    "radiator_type": {
+      "options": {
+        "11": "Typ 11 (1 Platte, 1 Blech)",
+        "21": "Typ 21 (2 Platten, 1 Blech)",
+        "22": "Typ 22 (2 Platten, 2 Bleche)",
+        "33": "Typ 33 (3 Platten, 3 Bleche)"
+      }
+    },
+    "report_day": {
+      "options": {
+        "mon": "Montag",
+        "tue": "Dienstag",
+        "wed": "Mittwoch",
+        "thu": "Donnerstag",
+        "fri": "Freitag",
+        "sat": "Samstag",
+        "sun": "Sonntag"
+      }
+    }
+  },
+  "exceptions": {
+    "reading_too_low": {
+      "message": "Der Zählerstand ist kleiner als der letzte. Bei einem Tippfehler zuerst den letzten Stand löschen."
     }
   }
 }

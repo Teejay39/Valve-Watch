@@ -7,10 +7,10 @@
 
 A card and integration for Home Assistant that shows how much each radiator **really** heats.
 If you drive Sonoff TRVZB valves with your own controller, the thermostat often says *idle* while the valve is still
-partly open. Valve Watch works out the real valve position per room, counts the heating time and warns you when something looks wrong.
+partly open. Valve Watch works out the real valve position per room, counts the heating time warns you when something looks wrong and shows how much heat every room uses, in kWh and, if you like, in euros.
 The card is available in **English and German**.
 
-<p align="center"><img src="docs/images/designs.gif" alt="The designs of the Valve Watch card: Classic and Modern" width="400"></p>
+<p align="center"><img src="docs/images/designs.gif" alt="The Valve Watch card: Classic, Modern and the Consumption view" width="400"></p>
 
 ## Features
 
@@ -18,6 +18,9 @@ The card is available in **English and German**.
 - **Heating while idle** badge for rooms that heat without the thermostat showing it
 - **Timeline** of the last 24 hours per room, with hidden heating in purple
 - **Heating time** for today, this week and this month, kept across restarts
+- **Consumption per room** and for the whole home: weighted by valve opening and radiator size, compared with last week and last month, also weather adjusted
+- **Heating costs** from your price per kWh, calibrated with the readings of your heat meter
+- **Weekly report** as a notification, with hints where to look
 - **Warnings:** window open, target reached but valve still open, no temperature rise, battery low, thermostat offline
 - **Sensors** per room and for the whole house, for your automations
 - **Automatic detection** of the valve entities of a Sonoff TRVZB (ZHA and Zigbee2MQTT)
@@ -44,6 +47,23 @@ The card is available in **English and German**.
 3. Edit your dashboard → **Add card → Valve Watch**
 
 The card loads itself, you do not have to add a dashboard resource. Valve Watch keeps one small entry (a `data:` address) under **Settings → Dashboards → ⋮ → Resources**, so that the card also appears on a dashboard opened while Home Assistant is still starting. Leave it there; deleting the integration removes it. After an update, open dashboards reload by themselves.
+
+## Consumption and costs
+
+The card has a second tab, **Consumption**.
+
+<p align="center">
+  <a href="docs/images/card-usage-light.png"><img src="docs/images/card-usage-light.png" alt="Consumption view, light theme" width="360"></a>
+  <a href="docs/images/card-usage-dark.png"><img src="docs/images/card-usage-dark.png" alt="Consumption view, dark theme" width="360"></a>
+</p>
+
+<p align="center"><sub>The screenshots show invented sample data.</sub></p>
+
+1. **Configure → Radiator sizes:** width, height and type of every radiator, or its power from the data sheet.
+2. **Configure → Costs and weather:** your price per kWh, and an outdoor temperature for the weather adjusted comparison.
+3. Type the reading of your heat meter into the card, again after a few days of heating, and from then on whenever you like.
+
+Without meter readings the kWh are a rough estimate. How it works is in [Consumption](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md#consumption).
 
 ## Design
 
@@ -73,6 +93,8 @@ Every room is a tile with a colored edge: red for a warning, purple for heating 
 | --- | --- | --- |
 | `title` | Valve Watch | Heading of the card |
 | `design` | `auto` | `auto` (as in the settings), `classic` or `modern` |
+| `show_usage` | `true` | Show the **Consumption** tab |
+| `view` | `now` | Tab the card starts with: `now` or `usage` |
 | `show_timeline` | `true` | Show the timeline under each room |
 | `hours` | `24` | Length of the timeline in hours (6 to 72) |
 | `sort` | `default` | `default` (as set up), `valve` (most open first) or `name` |
@@ -87,6 +109,9 @@ YAML examples are in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/do
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | Change rooms | | Pick other thermostats or change the entities of a room |
+| Radiator sizes | 1000 W each | Width, height and type, or the power in W |
+| Costs and weather | empty | Price per kWh, fixed costs per year, heat meter sensor, outdoor temperature |
+| Weekly report | off | Notify action, weekday and time |
 | Card design | Classic | **Classic** or **Modern**, see [Design](#design) |
 | Valve opening that counts as heating | 1 % | Below this a room is not counted as heating |
 | Window open and valve open: warn after | 5 min | |

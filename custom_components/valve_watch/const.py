@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "valve_watch"
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 
 # Config / options keys
 CONF_ROOMS = "rooms"
@@ -14,6 +14,24 @@ CONF_OPEN = "open_entity"
 CONF_CLOSE = "close_entity"
 CONF_WINDOW = "window_entity"
 CONF_BATTERY = "battery_entity"
+# Size of the radiator of a room (all optional)
+CONF_WIDTH = "width_cm"
+CONF_HEIGHT = "height_cm"
+CONF_TYPE = "radiator_type"
+CONF_POWER = "power_w"
+SIZE_KEYS = (CONF_WIDTH, CONF_HEIGHT, CONF_TYPE, CONF_POWER)
+
+# Consumption and costs
+OPT_PRICE = "price_ct"
+OPT_FIXED = "fixed_per_year"
+OPT_OUTDOOR = "outdoor_entity"
+OPT_METER = "meter_entity"
+OPT_REPORT_TARGET = "report_notify"
+OPT_REPORT_DAY = "report_day"
+OPT_REPORT_TIME = "report_time"
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+DEFAULT_REPORT_DAY = "sun"
+DEFAULT_REPORT_TIME = "18:00:00"
 
 OPT_MIN_PCT = "min_pct"
 OPT_WINDOW_MINUTES = "window_minutes"

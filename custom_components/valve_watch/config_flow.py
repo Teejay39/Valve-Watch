@@ -20,6 +20,7 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
     TextSelector,
+    TimeSelector,
 )
 
 from .const import (
@@ -28,21 +29,37 @@ from .const import (
     CONF_CLIMATE,
     CONF_CLIMATES,
     CONF_CLOSE,
+    CONF_HEIGHT,
     CONF_NAME,
     CONF_OPEN,
+    CONF_POWER,
     CONF_ROOMS,
+    CONF_TYPE,
+    CONF_WIDTH,
     CONF_WINDOW,
     DEFAULT_CARD_DESIGN,
     DEFAULT_OPTIONS,
+    DEFAULT_REPORT_DAY,
+    DEFAULT_REPORT_TIME,
     DOMAIN,
     OPT_BATTERY_LOW,
     OPT_CARD_DESIGN,
+    OPT_FIXED,
+    OPT_METER,
     OPT_MIN_PCT,
     OPT_NO_RISE_DELTA,
     OPT_NO_RISE_HOURS,
+    OPT_OUTDOOR,
+    OPT_PRICE,
+    OPT_REPORT_DAY,
+    OPT_REPORT_TARGET,
+    OPT_REPORT_TIME,
     OPT_STUCK_MINUTES,
     OPT_WINDOW_MINUTES,
+    SIZE_KEYS,
+    WEEKDAYS,
 )
+from .usage import RADIATOR_TYPES
 
 # Words that identify the two valve entities of a Sonoff TRVZB (ZHA and Zigbee2MQTT,
 # English and German names). Compared after removing accents.
@@ -164,6 +181,9 @@ class _RoomsFlowMixin:
                     room[CONF_WINDOW] = user_input[CONF_WINDOW]
                 if user_input.get(CONF_BATTERY):
                     room[CONF_BATTERY] = user_input[CONF_BATTERY]
+                # the radiator size is entered in its own step, keep it
+                previous = self._existing.get(climate_id, {})
+                room.update({k: previous[k] for k in SIZE_KEYS if k in previous})
                 self._rooms.append(room)
                 self._index += 1
                 if self._index >= len(self._climates):
@@ -245,7 +265,7 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
         """Menu: rooms, warning limits or card design."""
         self._options = dict(self.config_entry.options)
         self._init_rooms(self._options.get(CONF_ROOMS))
-        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "warnings", "design"])
+        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "sizes", "costs", "report", "warnings", "design"])
 
     async def _async_rooms_done(self) -> ConfigFlowResult:
         self._options = {**self.config_entry.options, CONF_ROOMS: self._rooms}
@@ -283,3 +303,102 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
             number(OPT_BATTERY_LOW, 5, 60, 5, "%"),
         ]
         return self.async_show_form(step_id="warnings", data_schema=vol.Schema(dict(fields)))
+
+    # ------------------------------------------------------------------ consumption and costs
+    async def async_step_sizes(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Radiator size, one room after the other."""
+        self._size_rooms = [dict(r) for r in self._options.get(CONF_ROOMS, [])]
+        self._size_index = 0
+        return await self.async_step_size()
+
+    async def async_step_size(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        room = self._size_rooms[self._size_index]
+        if user_input is not None:
+            for key in SIZE_KEYS:
+                room.pop(key, None)
+                if user_input.get(key):
+                    room[key] = user_input[key]
+            self._size_index += 1
+            if self._size_index >= len(self._size_rooms):
+                return self.async_create_entry(data={**self.config_entry.options, CONF_ROOMS: self._size_rooms})
+            return await self.async_step_size()
+        room = self._size_rooms[self._size_index]
+
+        def number(high: float, unit: str) -> NumberSelector:
+            return NumberSelector(
+                NumberSelectorConfig(min=0, max=high, step=1, unit_of_measurement=unit, mode=NumberSelectorMode.BOX)
+            )
+
+        def field(key: str) -> Any:
+            return vol.Optional(key, description={"suggested_value": room.get(key)})
+
+        types = SelectSelector(SelectSelectorConfig(options=list(RADIATOR_TYPES), translation_key=CONF_TYPE))
+        return self.async_show_form(
+            step_id="size",
+            data_schema=vol.Schema(
+                {
+                    field(CONF_WIDTH): number(600, "cm"),
+                    field(CONF_HEIGHT): number(300, "cm"),
+                    field(CONF_TYPE): types,
+                    field(CONF_POWER): number(10000, "W"),
+                }
+            ),
+            description_placeholders={
+                "room": room[CONF_NAME],
+                "progress": f"{self._size_index + 1}/{len(self._size_rooms)}",
+            },
+        )
+
+    def _save_optional(self, keys: tuple[str, ...], user_input: dict[str, Any]) -> ConfigFlowResult:
+        """Store a form in which an emptied field removes the option."""
+        options = {k: v for k, v in self.config_entry.options.items() if k not in keys}
+        options.update({k: v for k, v in user_input.items() if v not in (None, "", 0)})
+        return self.async_create_entry(data=options)
+
+    async def async_step_costs(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Price per kWh, fixed costs and outdoor temperature."""
+        keys = (OPT_PRICE, OPT_FIXED, OPT_METER, OPT_OUTDOOR)
+        if user_input is not None:
+            return self._save_optional(keys, user_input)
+
+        def field(key: str) -> Any:
+            return vol.Optional(key, description={"suggested_value": self.config_entry.options.get(key)})
+
+        def number(high: float, step: float, unit: str) -> NumberSelector:
+            return NumberSelector(
+                NumberSelectorConfig(min=0, max=high, step=step, unit_of_measurement=unit, mode=NumberSelectorMode.BOX)
+            )
+
+        return self.async_show_form(
+            step_id="costs",
+            data_schema=vol.Schema(
+                {
+                    field(OPT_PRICE): number(200, 0.01, "ct/kWh"),
+                    field(OPT_FIXED): number(10000, 0.01, "€"),
+                    field(OPT_METER): EntitySelector(EntitySelectorConfig(domain="sensor", device_class="energy")),
+                    field(OPT_OUTDOOR): EntitySelector(EntitySelectorConfig(domain=["sensor", "weather"])),
+                }
+            ),
+        )
+
+    async def async_step_report(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Weekly notification."""
+        keys = (OPT_REPORT_TARGET, OPT_REPORT_DAY, OPT_REPORT_TIME)
+        if user_input is not None:
+            return self._save_optional(keys, user_input)
+        options = self.config_entry.options
+        targets = sorted(f"notify.{name}" for name in self.hass.services.async_services_for_domain("notify"))
+        return self.async_show_form(
+            step_id="report",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        OPT_REPORT_TARGET, description={"suggested_value": options.get(OPT_REPORT_TARGET)}
+                    ): SelectSelector(SelectSelectorConfig(options=targets, custom_value=True)),
+                    vol.Required(OPT_REPORT_DAY, default=options.get(OPT_REPORT_DAY, DEFAULT_REPORT_DAY)): SelectSelector(
+                        SelectSelectorConfig(options=list(WEEKDAYS), translation_key=OPT_REPORT_DAY)
+                    ),
+                    vol.Required(OPT_REPORT_TIME, default=options.get(OPT_REPORT_TIME, DEFAULT_REPORT_TIME)): TimeSelector(),
+                }
+            ),
+        )

@@ -156,6 +156,9 @@ class RoomTracker:
         self._last: datetime | None = None
         self._was_heating = False
         self._was_hidden = False
+        self._was_pct = 0.0
+        # booked by the last update: heating seconds, seconds x valve opening, hidden seconds
+        self.step: tuple[float, float, float] = (0.0, 0.0, 0.0)
         self._since: dict[str, datetime] = {}
         self._run_start: datetime | None = None
         self._run_temp: float | None = None
@@ -180,10 +183,16 @@ class RoomTracker:
 
     # ------------------------------------------------------------------ internals
     def _accumulate(self, now: datetime) -> None:
+        self.step = (0.0, 0.0, 0.0)
         if self._last is not None and now > self._last:
             gap = now - self._last
             if gap <= MAX_GAP:
                 seconds = gap.total_seconds()
+                self.step = (
+                    seconds if self._was_heating else 0.0,
+                    seconds * self._was_pct / 100 if self._was_heating else 0.0,
+                    seconds if self._was_hidden else 0.0,
+                )
                 if self._was_heating:
                     for period in self.heat:
                         self.heat[period] += seconds
@@ -273,6 +282,7 @@ class RoomTracker:
 
         self._was_heating = heating
         self._was_hidden = hidden
+        self._was_pct = pct or 0.0
 
         ordered = [code for code in WARNING_ORDER if code in warnings]
         return RoomResult(

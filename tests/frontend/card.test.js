@@ -266,6 +266,47 @@ const hass = (lang = "de", withRooms = rooms) => ({
   await wait(30);
   ck("loader retries with a new address until it works", asked.join(" ") === ["", "?try=1", "?try=2"].map((q) => "http://ha.local/api/valve_watch/card.js" + q).join(" "));
 
+  // ---- consumption view
+  const uw = makeWindow();
+  const values = (kwh, cost) => ({ kwh, cost, heat_min: 600, hidden_min: 60, rooms: { a: { kwh: kwh * 0.75, cost: cost && cost * 0.75 }, b: { kwh: kwh * 0.25, cost: cost && cost * 0.25 } }, previous_kwh: null, change: null, change_weather: null });
+  const usage = {
+    periods: { day: { ...values(4, 0.48), previous_kwh: 5 }, week: { ...values(40, 4.8), change: -12, change_weather: 3 }, month: values(120, 14.4) },
+    chart: [{ date: "2026-01-14", kwh: null, temp: null }, { date: "2026-01-15", kwh: 4, temp: 2.5 }],
+    tips: [{ code: "hidden", room: "a", percent: 70 }], rooms: [{ key: "a", name: "Büro<b>", sized: true }, { key: "b", name: "Flur", sized: false }],
+    calibrated: false, price: 0.12, fixed_per_year: 240, reading: { kwh: 5000, ts: "2026-01-10T10:00:00+00:00" }, reading_entity: "number.meter",
+  };
+  const services = [];
+  const uhass = { ...hass("de"), callWS: async (m) => (m.type === "valve_watch/usage" ? usage : {}), callService: async (...a) => services.push(a) };
+  const uc = uw.document.createElement("valve-watch-card");
+  uw.document.body.appendChild(uc);
+  uc.setConfig({ view: "usage" });
+  uc.hass = uhass;
+  await wait(30);
+  const uq = (s) => uc.shadowRoot.querySelector(s);
+  const ut = () => uc.shadowRoot.textContent;
+  ck("usage: week with estimate mark", uq(".u-big").textContent.includes("≈ 40 kWh") && uq(".u-big").textContent.includes("4,80"));
+  ck("usage: comparison", uq(".u-compare").textContent.includes("−12 % zur Vorwoche") && uq(".u-compare").textContent.includes("+3 %"));
+  ck("usage: room names escaped, shares", !uq(".u b b") && ut().includes("Büro<b>") && ut().includes("75 %"));
+  ck("usage: tip, size hint, last reading", ut().includes("70 % der Heizzeit unbemerkt") && ut().includes("Heizkörpergrößen") && ut().includes("Zuletzt 5.000 kWh"));
+  ck("usage: two chart bars", uc.shadowRoot.querySelectorAll(".u-chart b").length === 2);
+  uq('[data-period="month"]').click();
+  ck("usage: month shows fixed costs", ut().includes("Grundkosten") && ut().includes("20,00"));
+  const type = (v) => { const i = uq(".u-meter input"); i.value = v; i.dispatchEvent(new uw.Event("input")); };
+  type("4.000");
+  uq(".u-meter input").focus();
+  uc.hass = { ...uhass, states: { ...uhass.states, "sensor.valve_watch_heating_rooms": { state: "1", attributes: uhass.states["sensor.valve_watch_heating_rooms"].attributes } } };
+  ck("usage: typing survives an update", uq(".u-meter input").value === "4.000" && uc.shadowRoot.activeElement === uq(".u-meter input"));
+  type("4999"); uq(".u-save").click(); await wait(10);
+  ck("usage: lower reading refused", services.length === 0 && ut().includes("Kleiner als der letzte Stand"));
+  type("5.012,5 kWh"); uq(".u-save").click(); await wait(10);
+  ck("usage: reading saved", services.length === 1 && services[0][2].entity_id === "number.meter" && services[0][2].value === 5012.5);
+  uq('[data-view="now"]').click();
+  ck("usage: back to the rooms", uc.shadowRoot.querySelectorAll(".room").length === 3 && !uq(".u"));
+  uc.setConfig({ show_usage: false, view: "usage" });
+  ck("usage: tab can be hidden", !uq(".tabs") && !uq(".u"));
+  const Parse = uw.customElements.get("valve-watch-card").parseReading;
+  ck("readings in both notations", Parse("12.345,5") === 12345.5 && Parse("12,345.5") === 12345.5 && Parse("54321") === 54321 && Parse("abc") === null);
+
   console.log(fails ? `\n${fails} FEHLER` : "\nALLE OK");
   process.exit(fails ? 1 : 0);
 })();

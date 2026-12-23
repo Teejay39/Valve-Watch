@@ -40,6 +40,9 @@
         "title": "Valve Watch",
         "menu_options": {
           "rooms_select": "Change rooms",
+          "sizes": "Radiator sizes",
+          "costs": "Costs and weather",
+          "report": "Weekly report",
           "warnings": "Warnings and limits",
           "design": "Card design"
         }
@@ -89,6 +92,39 @@
         "data_description": {
           "card_design": "Classic is the list you know. Modern shows every room as a tile."
         }
+      },
+      "size": {
+        "title": "{room} ({progress})",
+        "description": "Size of the radiator. Measure width, height and type, **or** enter the power from the data sheet. You may leave it empty, then 1000 W is assumed.",
+        "data": {
+          "width_cm": "Width",
+          "height_cm": "Height",
+          "radiator_type": "Type",
+          "power_w": "Power (replaces the size)"
+        }
+      },
+      "costs": {
+        "title": "Costs and weather",
+        "description": "All optional. You find the price on your heating bill.",
+        "data": {
+          "price_ct": "Price per kWh (usage part)",
+          "fixed_per_year": "Fixed costs per year",
+          "outdoor_entity": "Outdoor temperature",
+          "meter_entity": "Heat meter (sensor)"
+        },
+        "data_description": {
+          "outdoor_entity": "Sensor or weather entity, for the weather adjusted comparison.",
+          "meter_entity": "If your meter is read automatically: Valve Watch takes over the reading once a day."
+        }
+      },
+      "report": {
+        "title": "Weekly report",
+        "description": "One notification per week with consumption, comparison and hints. Without a target nothing is sent.",
+        "data": {
+          "report_notify": "Send to (notify action)",
+          "report_day": "Weekday",
+          "report_time": "Time"
+        }
       }
     },
     "error": {
@@ -118,6 +154,18 @@
       },
       "warnings": {
         "name": "Warnings"
+      },
+      "energy_today": {
+        "name": "Heating energy today"
+      },
+      "energy_month": {
+        "name": "Heating energy this month"
+      },
+      "energy_total": {
+        "name": "Heating energy total"
+      },
+      "cost_month": {
+        "name": "Heating cost this month"
       }
     },
     "binary_sensor": {
@@ -130,6 +178,16 @@
       "problem": {
         "name": "Warning"
       }
+    },
+    "number": {
+      "meter_reading": {
+        "name": "Heat meter reading"
+      }
+    },
+    "button": {
+      "delete_reading": {
+        "name": "Delete last meter reading"
+      }
     }
   },
   "selector": {
@@ -138,6 +196,30 @@
         "classic": "Classic",
         "modern": "Modern"
       }
+    },
+    "radiator_type": {
+      "options": {
+        "11": "Type 11 (1 panel, 1 convector)",
+        "21": "Type 21 (2 panels, 1 convector)",
+        "22": "Type 22 (2 panels, 2 convectors)",
+        "33": "Type 33 (3 panels, 3 convectors)"
+      }
+    },
+    "report_day": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    }
+  },
+  "exceptions": {
+    "reading_too_low": {
+      "message": "The reading is lower than the last one. If that was a typo, delete the last reading first."
     }
   }
 }
