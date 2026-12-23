@@ -5,7 +5,7 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.2.0";
+const FALLBACK_VERSION = "0.2.1";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- reload after an update
@@ -313,6 +313,15 @@ class ValveWatchCard extends HTMLElement {
     this._hist = null;
     this._histAt = 0;
     this._histBusy = false;
+    this._histFails = 0;
+    this._histTimer = null;
+    this._readyOn = null; // connection whose "ready" event the card listens to
+    // after a restart of Home Assistant the history on screen is old: ask again
+    this._onReady = () => {
+      this._histAt = 0;
+      this._histFails = 0;
+      this._loadHistory();
+    };
     this._sig = "";
     this.attachShadow({ mode: "open" });
   }
@@ -326,10 +335,26 @@ class ValveWatchCard extends HTMLElement {
 
   connectedCallback() {
     liveCards.add(this);
+    // Back on the page: a reconnect or a retry may have been missed in the meantime
+    if (this._hass) {
+      this._histAt = 0;
+      this._listen();
+    }
   }
 
   disconnectedCallback() {
     liveCards.delete(this);
+    clearTimeout(this._histTimer);
+    this._readyOn?.removeEventListener("ready", this._onReady);
+    this._readyOn = null;
+  }
+
+  _listen() {
+    const connection = this._hass?.connection;
+    if (!this.isConnected || !connection || connection === this._readyOn) return;
+    this._readyOn?.removeEventListener("ready", this._onReady);
+    connection.addEventListener("ready", this._onReady);
+    this._readyOn = connection;
   }
 
   static getConfigElement() {
@@ -348,6 +373,7 @@ class ValveWatchCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     watchVersion(hass.connection);
+    this._listen();
     this.toggleAttribute("dark", !!hass.themes?.darkMode);
     const data = this._data();
     const sig = JSON.stringify([data?.state, data?.rooms, data?.design, this._lang()]);
@@ -355,9 +381,8 @@ class ValveWatchCard extends HTMLElement {
       this._sig = sig;
       this._render();
     }
-    if (data && this._config.show_timeline !== false && Date.now() - this._histAt > 5 * 60 * 1000) {
-      this._loadHistory();
-    }
+    if (!data) this._histAt = 0; // integration is (re)starting: load again as soon as it is back
+    else if (Date.now() - this._histAt > 5 * 60 * 1000) this._loadHistory();
   }
 
   // ------------------------------------------------------------------ data
@@ -389,11 +414,12 @@ class ValveWatchCard extends HTMLElement {
   }
 
   async _loadHistory() {
-    if (this._histBusy || !this._hass?.callWS) return;
+    if (this._histBusy || this._config?.show_timeline === false || !this._hass?.callWS) return;
     const rooms = this._data()?.rooms || [];
     const ids = [...new Set(rooms.flatMap((r) => [r.valve_entity, r.hidden_entity]).filter(Boolean))];
     if (!ids.length) return;
     this._histBusy = true;
+    clearTimeout(this._histTimer);
     const hours = Number(this._config.hours) || 24;
     const end = Date.now();
     const start = end - hours * 3600 * 1000;
@@ -410,9 +436,11 @@ class ValveWatchCard extends HTMLElement {
       });
       this._hist = { start, end, hours, series: ValveWatchCard.parseHistory(res) };
       this._histAt = Date.now();
+      this._histFails = 0;
     } catch (err) {
-      this._histAt = Date.now(); // do not retry in a loop
-      this._hist = null;
+      // Right after a start the recorder may not answer yet: retry every 5 s (for 5 min), keep the old history
+      this._histAt = Date.now();
+      if (this.isConnected && ++this._histFails <= 60) this._histTimer = setTimeout(() => this._loadHistory(), 5000);
     } finally {
       this._histBusy = false;
     }
@@ -745,17 +773,23 @@ class ValveWatchCardEditor extends HTMLElement {
   }
 }
 
-if (!customElements.get("valve-watch-card")) customElements.define("valve-watch-card", ValveWatchCard);
-if (!customElements.get("valve-watch-card-editor")) customElements.define("valve-watch-card-editor", ValveWatchCardEditor);
-
-window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "valve-watch-card")) {
-  window.customCards.push({
-    type: "valve-watch-card",
-    name: "Valve Watch",
-    description: TEXT.de.description,
-    preview: false,
-  });
+/* Register only once the frontend of Home Assistant is up: while starting it may replace window.customElements
+ * with its own registry. An earlier registration would be lost and the dashboard shows "Configuration error". */
+function register() {
+  if (!customElements.get("valve-watch-card")) customElements.define("valve-watch-card", ValveWatchCard);
+  if (!customElements.get("valve-watch-card-editor")) customElements.define("valve-watch-card-editor", ValveWatchCardEditor);
+  window.customCards = window.customCards || [];
+  if (!window.customCards.some((c) => c.type === "valve-watch-card")) {
+    window.customCards.push({
+      type: "valve-watch-card",
+      name: "Valve Watch",
+      description: TEXT.de.description,
+      preview: false,
+    });
+  }
 }
+// Without <home-assistant> (e.g. Cast) there is nothing to wait for
+if (document.querySelector("home-assistant")) customElements.whenDefined("home-assistant").then(register);
+else register();
 
 console.info(`%c VALVE-WATCH-CARD %c ${VERSION} `, "color:#fff;background:#f47230;font-weight:700", "color:#f47230;background:#fff");
