@@ -5,7 +5,7 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.1.2";
+const FALLBACK_VERSION = "0.2.0";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- reload after an update
@@ -88,6 +88,7 @@ const TEXT = {
     hidden_n: (n) => `${n} unbemerkt`,
     warn_n: (n) => `${n} ${n === 1 ? "Warnung" : "Warnungen"}`,
     all_quiet: "Alles ruhig",
+    heating_n: (n) => `${n} ${n === 1 ? "heizt" : "heizen"}`,
     action_heating: "heizt",
     action_idle: "Leerlauf",
     action_off: "aus",
@@ -136,6 +137,10 @@ const TEXT = {
     ed_sort_default: "wie eingerichtet",
     ed_sort_valve: "nach Ventilöffnung",
     ed_sort_name: "nach Name",
+    ed_design: "Design",
+    ed_design_auto: "wie in den Einstellungen",
+    ed_design_classic: "Klassisch",
+    ed_design_modern: "Modern",
     description: "Zeigt, wie stark jeder Heizkörper wirklich heizt.",
   },
   en: {
@@ -144,6 +149,7 @@ const TEXT = {
     hidden_n: (n) => `${n} hidden`,
     warn_n: (n) => `${n} ${n === 1 ? "warning" : "warnings"}`,
     all_quiet: "All quiet",
+    heating_n: (n) => `${n} heating`,
     action_heating: "heating",
     action_idle: "idle",
     action_off: "off",
@@ -192,6 +198,10 @@ const TEXT = {
     ed_sort_default: "as set up",
     ed_sort_valve: "by valve opening",
     ed_sort_name: "by name",
+    ed_design: "Design",
+    ed_design_auto: "as in the settings",
+    ed_design_classic: "Classic",
+    ed_design_modern: "Modern",
     description: "Shows how much each radiator really heats.",
   },
 };
@@ -256,6 +266,42 @@ const STYLE = `
   @media (prefers-reduced-motion: reduce) { .bar i, .chev { transition: none; } }
 `;
 
+/* Design "Modern": one tile per room. Only added to the card when it is in use, Classic stays as it is. */
+const MODERN_STYLE = `
+  .vc { container-type: inline-size; }
+  .vc .top { flex-wrap: nowrap; align-items: flex-start; margin: 0; }
+  .vc h2 { font-weight: 600; }
+  .vc .meta { display: block; margin-top: 2px; font-size: .875rem; color: var(--secondary-text-color); }
+  .vc .pill { --c: var(--success-color, #43a047); flex: none; padding: 4px 14px; border-radius: 999px; font-size: .875rem; white-space: nowrap;
+              color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+  .vc .pill.warn { --c: var(--error-color, #db4437); }
+  .vc .pill.hidden { --c: var(--hc-hidden); }
+  .vc .pill.heat { --c: var(--hc-heat); }
+  .vc .hint { margin: 12px 0 0; }
+  .vc .rooms { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start;
+               margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
+  @container (min-width: 700px) { .vc .rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .vc .room { --c: var(--success-color, #43a047); display: flex; gap: 12px; padding: 12px; border: 0; border-left: 4px solid var(--c);
+              border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+  .vc .room.heat { --c: var(--hc-heat); }
+  .vc .room.hidden { --c: var(--hc-hidden); }
+  .vc .room.warn { --c: var(--error-color, #db4437); }
+  .vc .room.off { --c: var(--disabled-text-color, #9e9e9e); }
+  .vc .ico { flex: none; width: 24px; padding-top: 1px; --mdc-icon-size: 22px; color: var(--secondary-text-color); }
+  .vc .body { flex: 1; min-width: 0; }
+  .vc .warnmark { color: var(--error-color, #db4437); }
+  @container (max-width: 460px) {
+    .vc .head { grid-template-columns: minmax(0, 1fr) auto 20px; }
+    .vc .name { grid-area: 1 / 1; }
+    .vc .temps { grid-area: 2 / 1; }
+    .vc .pct { grid-area: 1 / 2; }
+    .vc .chev { grid-area: 1 / 3; }
+  }
+  .vc .bar { height: 6px; }
+  .vc .detail { padding: 10px 0 0; border-top: 1px solid var(--divider-color); border-radius: 0; background: none; }
+  .vc .warnlist ha-icon { color: var(--error-color, #db4437); }
+`;
+
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }
@@ -273,7 +319,7 @@ class ValveWatchCard extends HTMLElement {
 
   // ------------------------------------------------------------------ HA card API
   setConfig(config) {
-    this._config = { show_timeline: true, hours: 24, sort: "default", ...config };
+    this._config = { show_timeline: true, hours: 24, sort: "default", design: "auto", ...config };
     this._sig = "";
     this._render();
   }
@@ -304,7 +350,7 @@ class ValveWatchCard extends HTMLElement {
     watchVersion(hass.connection);
     this.toggleAttribute("dark", !!hass.themes?.darkMode);
     const data = this._data();
-    const sig = JSON.stringify([data?.state, data?.rooms, this._lang()]);
+    const sig = JSON.stringify([data?.state, data?.rooms, data?.design, this._lang()]);
     if (sig !== this._sig) {
       this._sig = sig;
       this._render();
@@ -332,7 +378,14 @@ class ValveWatchCard extends HTMLElement {
     let rooms = (st.attributes.rooms || []).slice();
     if (this._config.sort === "valve") rooms.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
     if (this._config.sort === "name") rooms.sort((a, b) => a.name.localeCompare(b.name, this._lang()));
-    return { state: st.state, rooms, total: st.attributes.total_rooms ?? rooms.length };
+    return { state: st.state, rooms, total: st.attributes.total_rooms ?? rooms.length, design: st.attributes.card_design };
+  }
+
+  /** Chosen for this card (design) or in the settings of the integration ("auto"). */
+  _design() {
+    const own = this._config?.design;
+    if (own === "classic" || own === "modern") return own;
+    return this._data()?.design === "modern" ? "modern" : "classic";
   }
 
   async _loadHistory() {
@@ -452,9 +505,12 @@ class ValveWatchCard extends HTMLElement {
     if (!this._config) return;
     const t = this._t();
     const data = this._data();
+    const modern = !!data && this._design() === "modern";
     let body;
     if (!data) {
       body = `<div class="empty">${esc(t.no_entity)}</div>`;
+    } else if (modern) {
+      body = this._modernBody(data);
     } else {
       const heating = data.rooms.filter((r) => r.heating).length;
       const hidden = data.rooms.filter((r) => r.hidden).length;
@@ -473,13 +529,20 @@ class ValveWatchCard extends HTMLElement {
         .map((r) => this._room(r))
         .join("")}`;
     }
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${body}</ha-card><div class="tip"></div>`;
+    this.shadowRoot.innerHTML = `<style>${STYLE}${modern ? MODERN_STYLE : ""}</style><ha-card>${body}</ha-card><div class="tip"></div>`;
     this._bind();
   }
 
   _room(r) {
-    const t = this._t();
     const open = this._open.has(r.key);
+    return `<div class="room ${open ? "open" : ""}" data-key="${esc(r.key)}">
+      ${this._roomParts(r, open)}
+    </div>`;
+  }
+
+  /** Name, valve bar, status, timeline and details of one room, shared by both designs. */
+  _roomParts(r, open) {
+    const t = this._t();
     const pct = r.pct === null || r.pct === undefined ? null : r.pct;
     const temps = r.current !== null && r.setpoint !== null ? `${this._num(r.current)} → ${this._num(r.setpoint)} °C` : "";
     const warn = r.warnings.length
@@ -497,8 +560,7 @@ class ValveWatchCard extends HTMLElement {
       }</span></div>`;
     }
 
-    return `<div class="room ${open ? "open" : ""}" data-key="${esc(r.key)}">
-      <button class="head" aria-expanded="${open}" aria-label="${esc(r.name)}">
+    return `<button class="head" aria-expanded="${open}" aria-label="${esc(r.name)}">
         <span class="name">${esc(r.name)}${warn}</span>
         <span class="temps">${esc(temps)}</span>
         <span class="pct">${pct === null ? "–" : pct + " %"}</span>
@@ -507,7 +569,37 @@ class ValveWatchCard extends HTMLElement {
       <div class="bar ${r.hidden ? "hidden" : ""}" role="img" aria-label="${esc(t.valve_real)} ${pct ?? "–"} %"><i style="width:${pct ?? 0}%"></i></div>
       ${status}
       ${this._strip(r)}
-      <div class="detail">${this._detail(r)}</div>
+      <div class="detail">${this._detail(r)}</div>`;
+  }
+
+  // ------------------------------------------------------------------ design "Modern"
+  _modernBody(data) {
+    const t = this._t();
+    const heating = data.rooms.filter((r) => r.heating).length;
+    const hidden = data.rooms.filter((r) => r.hidden).length;
+    const warns = data.rooms.reduce((s, r) => s + r.warnings.length, 0);
+    const [state, text] = warns
+      ? ["warn", t.warn_n(warns)]
+      : hidden
+        ? ["hidden", t.hidden_n(hidden)]
+        : heating
+          ? ["heat", t.heating_n(heating)]
+          : ["quiet", t.all_quiet];
+    const meta = [t.heating_of(heating, data.total), hidden ? t.hidden_n(hidden) : ""].filter(Boolean).join(" · ");
+    const hint =
+      this._config.show_timeline !== false && this._hist ? `<p class="hint">${esc(t.timeline(this._hist.hours))}</p>` : "";
+    return `<div class="vc"><div class="top"><div><h2>${esc(this._config.title || t.title)}</h2><span class="meta">${esc(meta)}</span></div>
+      <span class="pill ${state}">${esc(text)}</span></div>${hint}<div class="rooms">${data.rooms.map((r) => this._tile(r)).join("")}</div></div>`;
+  }
+
+  _tile(r) {
+    const off = r.mode === "off" || r.available === false;
+    const state = r.warnings.length ? "warn" : off ? "off" : r.hidden ? "hidden" : r.heating ? "heat" : "ok";
+    const icon = r.available === false ? "mdi:radiator-disabled" : r.mode === "off" ? "mdi:radiator-off" : "mdi:radiator";
+    const open = this._open.has(r.key);
+    return `<div class="room ${state} ${open ? "open" : ""}" data-key="${esc(r.key)}">
+      <ha-icon class="ico" icon="${icon}"></ha-icon>
+      <div class="body">${this._roomParts(r, open)}</div>
     </div>`;
   }
 
@@ -619,7 +711,7 @@ class ValveWatchCardEditor extends HTMLElement {
       this.appendChild(this._form);
     }
     this._form.hass = this._hass;
-    this._form.data = { show_timeline: true, hours: 24, sort: "default", ...this._config };
+    this._form.data = { show_timeline: true, hours: 24, sort: "default", design: "auto", ...this._config };
     this._form.schema = [
       { name: "title", selector: { text: {} } },
       { name: "entity", selector: { entity: { domain: "sensor" } } },
@@ -638,8 +730,17 @@ class ValveWatchCardEditor extends HTMLElement {
           },
         },
       },
+      {
+        name: "design",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: ["auto", "classic", "modern"].map((value) => ({ value, label: t[`ed_design_${value}`] })),
+          },
+        },
+      },
     ];
-    const labels = { title: t.ed_title, entity: t.ed_entity, show_timeline: t.ed_timeline, hours: t.ed_hours, sort: t.ed_sort };
+    const labels = { design: t.ed_design, title: t.ed_title, entity: t.ed_entity, show_timeline: t.ed_timeline, hours: t.ed_hours, sort: t.ed_sort };
     this._form.computeLabel = (schema) => labels[schema.name] || schema.name;
   }
 }

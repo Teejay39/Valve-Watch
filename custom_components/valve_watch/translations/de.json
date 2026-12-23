@@ -40,7 +40,8 @@
         "title": "Valve Watch",
         "menu_options": {
           "rooms_select": "Räume ändern",
-          "warnings": "Warnungen und Grenzwerte"
+          "warnings": "Warnungen und Grenzwerte",
+          "design": "Kartendesign"
         }
       },
       "rooms_select": {
@@ -77,6 +78,16 @@
           "no_rise_hours": "Dauerheizen ohne Temperaturanstieg: warnen nach",
           "no_rise_delta": "…bei weniger Anstieg als",
           "battery_low": "Batterie niedrig ab"
+        }
+      },
+      "design": {
+        "title": "Kartendesign",
+        "description": "Aussehen der Valve-Watch-Karte. Eine einzelne Karte kann im Karten-Editor davon abweichen.",
+        "data": {
+          "card_design": "Design"
+        },
+        "data_description": {
+          "card_design": "Klassisch ist die bekannte Liste. Modern zeigt jeden Raum als eigene Kachel."
         }
       }
     },
@@ -118,6 +129,14 @@
       },
       "problem": {
         "name": "Warnung"
+      }
+    }
+  },
+  "selector": {
+    "card_design": {
+      "options": {
+        "classic": "Klassisch",
+        "modern": "Modern"
       }
     }
   }

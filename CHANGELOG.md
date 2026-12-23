@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- **New:** A second card design, **Modern**: every room is its own tile with an icon and a colored edge (red: warning, purple: heating while idle, orange: heating, green: valve closed, grey: off). The state of the house stands at the top, and on a wide card the rooms stand in two columns.
+- **New:** Choose the design under **Settings → Devices & services → Valve Watch → Configure → Card design**, or for a single card in the card editor (`design: auto`, `classic` or `modern`).
+- **Changed:** The design you know is now called **Classic**. It looks the same as before and stays the default.
+
 ## 0.1.2
 
 - **Changed:** The notice "There is a new version of this card." and its **Reload** button are gone. The card still notices an update in the background and reloads the page by itself once, when nobody is using it or editing the dashboard.
