@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "valve_watch"
-VERSION = "0.1.2"
+VERSION = "0.2.0"
 
 # Config / options keys
 CONF_ROOMS = "rooms"
@@ -21,6 +21,10 @@ OPT_STUCK_MINUTES = "stuck_minutes"
 OPT_NO_RISE_HOURS = "no_rise_hours"
 OPT_NO_RISE_DELTA = "no_rise_delta"
 OPT_BATTERY_LOW = "battery_low"
+
+OPT_CARD_DESIGN = "card_design"
+CARD_DESIGNS = ("classic", "modern")  # look of the dashboard card
+DEFAULT_CARD_DESIGN = "classic"
 
 DEFAULT_OPTIONS: dict[str, float] = {
     OPT_MIN_PCT: 1,

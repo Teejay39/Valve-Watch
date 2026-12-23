@@ -17,10 +17,13 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
 )
 
 from .const import (
+    CARD_DESIGNS,
     CONF_BATTERY,
     CONF_CLIMATE,
     CONF_CLIMATES,
@@ -29,9 +32,11 @@ from .const import (
     CONF_OPEN,
     CONF_ROOMS,
     CONF_WINDOW,
+    DEFAULT_CARD_DESIGN,
     DEFAULT_OPTIONS,
     DOMAIN,
     OPT_BATTERY_LOW,
+    OPT_CARD_DESIGN,
     OPT_MIN_PCT,
     OPT_NO_RISE_DELTA,
     OPT_NO_RISE_HOURS,
@@ -237,14 +242,24 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
     """Change rooms and warning limits later."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Menu: rooms or warning limits."""
+        """Menu: rooms, warning limits or card design."""
         self._options = dict(self.config_entry.options)
         self._init_rooms(self._options.get(CONF_ROOMS))
-        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "warnings"])
+        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "warnings", "design"])
 
     async def _async_rooms_done(self) -> ConfigFlowResult:
         self._options = {**self.config_entry.options, CONF_ROOMS: self._rooms}
         return self.async_create_entry(data=self._options)
+
+    async def async_step_design(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Look of the dashboard card."""
+        if user_input is not None:
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+        current = self.config_entry.options.get(OPT_CARD_DESIGN, DEFAULT_CARD_DESIGN)
+        selector = SelectSelector(SelectSelectorConfig(options=list(CARD_DESIGNS), translation_key=OPT_CARD_DESIGN))
+        return self.async_show_form(
+            step_id="design", data_schema=vol.Schema({vol.Required(OPT_CARD_DESIGN, default=current): selector})
+        )
 
     async def async_step_warnings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Limits for heating detection and warnings."""

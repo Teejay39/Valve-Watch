@@ -132,6 +132,27 @@ const hass = (lang = "de", withRooms = rooms) => ({
   card.hass = hass("de");
   ck("same data -> no re-render", card.shadowRoot.querySelector("ha-card") === before);
 
+  // ---- designs
+  const make = (config, setting) => {
+    const el = w.document.createElement("valve-watch-card");
+    w.document.body.appendChild(el);
+    el.setConfig({ type: "x", show_timeline: false, ...config });
+    const hs = hass("de");
+    if (setting) hs.states["sensor.valve_watch_heating_rooms"].attributes.card_design = setting;
+    el.hass = hs;
+    return el.shadowRoot;
+  };
+  ck("classic is the default", !make({}).querySelector(".vc"));
+  ck("auto follows the settings", !!make({}, "modern").querySelector(".vc"));
+  ck("card can force classic", !make({ design: "classic" }, "modern").querySelector(".vc"));
+  const m = make({ design: "modern" }, "classic");
+  ck("card can force modern", m.querySelectorAll(".vc .room").length === 3);
+  ck("tile colors", [...m.querySelectorAll(".vc .room")].map((e) => e.classList[1]).join() === "hidden,heat,warn");
+  ck("status pill", m.querySelector(".pill").textContent === "1 Warnung");
+  ck("modern sorted by name", [...make({ design: "modern", sort: "name" }).querySelectorAll(".name")].map((e) => e.textContent.trim()).join() === "Büro,Flur,Küche");
+  m.querySelector(".head").click();
+  ck("modern details open", m.querySelector(".room").classList.contains("open"));
+
   // ---- reload after an update
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const open = async ({ version, url = "http://ha.local/lovelace/0", triedFor, before, cardUrl }) => {

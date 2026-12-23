@@ -316,3 +316,18 @@ async def test_card_is_served_and_loaded(hass: HomeAssistant):
     assert Path(config.path).is_file()
     add_js.assert_called_once()
     assert add_js.call_args.args[1] == "/api/valve_watch/card.js"
+
+
+async def test_options_flow_card_design(hass: HomeAssistant):
+    set_room(hass, BUERO, "heizung_buro")
+    entry = await setup_entry(hass)
+    overview = eid(hass, "sensor", entry, "heating_rooms")
+    assert hass.states.get(overview).attributes["card_design"] == "classic"      # default stays
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "design"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"card_design": "modern"})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["rooms"][0]["name"] == "Büro"          # rooms are kept
+    assert hass.states.get(overview).attributes["card_design"] == "modern"

@@ -40,7 +40,8 @@
         "title": "Valve Watch",
         "menu_options": {
           "rooms_select": "Change rooms",
-          "warnings": "Warnings and limits"
+          "warnings": "Warnings and limits",
+          "design": "Card design"
         }
       },
       "rooms_select": {
@@ -77,6 +78,16 @@
           "no_rise_hours": "Heating without temperature rise: warn after",
           "no_rise_delta": "...if the rise is less than",
           "battery_low": "Battery low at"
+        }
+      },
+      "design": {
+        "title": "Card design",
+        "description": "The look of the Valve Watch card. A single card can override it in its editor.",
+        "data": {
+          "card_design": "Design"
+        },
+        "data_description": {
+          "card_design": "Classic is the list you know. Modern shows every room as a tile."
         }
       }
     },
@@ -118,6 +129,14 @@
       },
       "problem": {
         "name": "Warning"
+      }
+    }
+  },
+  "selector": {
+    "card_design": {
+      "options": {
+        "classic": "Classic",
+        "modern": "Modern"
       }
     }
   }

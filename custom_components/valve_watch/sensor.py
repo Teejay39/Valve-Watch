@@ -17,6 +17,7 @@ from homeassistant.const import PERCENTAGE, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import DEFAULT_CARD_DESIGN, OPT_CARD_DESIGN
 from .coordinator import ValveWatchCoordinator
 from .engine import RoomResult
 from .entity import HubEntity, RoomEntity
@@ -139,7 +140,7 @@ class HeatingRoomsSensor(HubEntity, SensorEntity):
     _attr_translation_key = "heating_rooms"
     _attr_icon = "mdi:radiator"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _unrecorded_attributes = frozenset({"rooms", "valve_watch"})
+    _unrecorded_attributes = frozenset({"rooms", "valve_watch", "card_design"})
 
     def __init__(self, coordinator: ValveWatchCoordinator) -> None:
         super().__init__(coordinator, "heating_rooms")
@@ -155,6 +156,7 @@ class HeatingRoomsSensor(HubEntity, SensorEntity):
         data = self.coordinator.data or {}
         return {
             "valve_watch": True,
+            "card_design": self.coordinator.config_entry.options.get(OPT_CARD_DESIGN, DEFAULT_CARD_DESIGN),
             "total_rooms": len(self.coordinator.rooms),
             "hidden_rooms": sum(1 for r in data.values() if r.hidden),
             "rooms": self.coordinator.overview(),
