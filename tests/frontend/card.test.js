@@ -325,6 +325,60 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const Parse = uw.customElements.get("valve-watch-card").parseReading;
   ck("readings in both notations", Parse("12.345,5") === 12345.5 && Parse("12,345.5") === 12345.5 && Parse("54321") === 54321 && Parse("abc") === null);
 
+  // ---- water and yearly forecast
+  const meter = (amount, cost, m3) => ({ since: "2025-12-31", amount, cost, litres_per_day: 50, per_year: amount * 2, cost_per_year: cost * 2, price: 10,
+    reading: { m3, ts: "2026-07-01T10:00:00+00:00" }, reading_entity: "number.water" });
+  const yusage = { ...usage,
+    water: { meters: { warm: meter(10, 220, 30), cold: meter(20, 200, 70) }, fixed_per_year: 120 },
+    year: { year: 2026, parts: { heat: { cost: 900, from: "2025-12-31", to: "2026-07-01" }, warm: { cost: 440, from: "2025-12-31", to: "2026-07-01" }, cold: null },
+            other: 1500, missing: ["cold"], total: null, advances: 2400, balance: null, monthly_needed: null } };
+  const overview = uhass.states["sensor.valve_watch_heating_rooms"];
+  const fstates = { ...uhass.states, "sensor.valve_watch_heating_rooms": { ...overview, attributes: { ...overview.attributes, features: ["water", "year"] } } };
+  const wc = uw.document.createElement("valve-watch-card");
+  uw.document.body.appendChild(wc);
+  wc.setConfig({ view: "water" });
+  const whass = { ...uhass, states: fstates, callWS: async (m) => (m.type === "valve_watch/usage" ? yusage : {}) };
+  wc.hass = whass;
+  await wait(30);
+  const wq = (s) => wc.shadowRoot.querySelector(s);
+  const wt = () => wc.shadowRoot.textContent;
+  ck("water: four tabs", wc.shadowRoot.querySelectorAll(".tabs button").length === 4);
+  ck("water: total of both meters", wq(".u-big").textContent.includes("30 m³") && wq(".u-big").textContent.includes("420,00"));
+  ck("water: per meter and fixed costs", wt().includes("Warmwasser") && wt().includes("Kaltwasser") && wt().includes("50 Liter am Tag") && wt().includes("120,00"));
+  const cold = () => wq('[data-meter="cold"]');
+  cold().querySelector("input").value = "71,5 m³";
+  cold().querySelector("input").dispatchEvent(new uw.Event("input"));
+  const sent = services.length;
+  cold().querySelector(".u-save").click(); await wait(10);
+  ck("water: cold reading saved", services.length === sent + 1 && services[sent][2].entity_id === "number.water" && services[sent][2].value === 71.5);
+  wq('[data-view="year"]').click(); await wait(10);
+  ck("year: no balance while a part is missing", !wq(".u-big") && wt().includes("Noch nicht berechenbar: Kaltwasser"));
+  Object.assign(yusage.year, { parts: { ...yusage.year.parts, cold: { cost: 400, from: "2025-12-31", to: "2026-07-01" } }, missing: [], total: 3240, balance: 840, monthly_needed: 270 });
+  wc._usageAt = 0; wc.hass = whass; await wait(30);
+  ck("year: additional payment", wq(".u-big").textContent.includes("840") && wt().includes("Nachzahlung") && wt().includes("270"));
+  yusage.year.balance = -100; wc._usageAt = 0; wc.hass = whass; await wait(30);
+  ck("year: credit", wt().includes("Guthaben") && wq(".u-big").textContent.includes("100"));
+  wc.hass = { ...whass, states: uhass.states };
+  ck("water and year vanish when switched off", wc.shadowRoot.querySelectorAll(".tabs button").length === 2 && !wq(".u"));
+
+  // ---- log of all readings
+  const lw = uw.document.createElement("valve-watch-card");
+  uw.document.body.appendChild(lw);
+  lw.setConfig({ view: "usage" });
+  const rows = [
+    { ts: "2026-07-01T10:00:00+00:00", meter: "warm", value: 30.5, source: "manual", deleted: "2026-07-02T10:00:00+00:00" },
+    { ts: "2025-12-31", meter: "heat", value: 1000, source: "bill" },
+  ];
+  lw.hass = { ...uhass, callWS: async (m) => (m.type === "valve_watch/usage" ? usage : m.type === "valve_watch/readings" ? { readings: rows } : {}) };
+  await wait(30);
+  lw.shadowRoot.querySelector(".u-log-toggle").click(); await wait(10);
+  const lt = lw.shadowRoot.querySelector(".u-log").textContent;
+  ck("log: both readings with time, deleted marked", lt.includes("30,5 m³") && lt.includes("1.000 kWh") && lt.includes("gelöscht am") && lt.includes("Abrechnung"));
+  const csv = lw._csv().split("\r\n");
+  ck("log: csv", csv.length === 3 && csv[0].startsWith('"Zähler";"Datum"') && csv[1].includes('"30,5";"m³";"von Hand"') && csv[2].includes('"31.12.2025";""'));
+  lw.shadowRoot.querySelector(".u-log-toggle").click();
+  ck("log: closes again", !lw.shadowRoot.querySelector(".u-log"));
+
   console.log(fails ? `\n${fails} FEHLER` : "\nALLE OK");
   process.exit(fails ? 1 : 0);
 })();

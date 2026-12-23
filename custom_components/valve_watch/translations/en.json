@@ -42,6 +42,8 @@
           "rooms_select": "Change rooms",
           "sizes": "Radiator sizes",
           "costs": "Costs and weather",
+          "water": "Water",
+          "forecast": "Yearly forecast",
           "report": "Weekly report",
           "warnings": "Warnings and limits",
           "design": "Card design"
@@ -125,6 +127,40 @@
           "report_day": "Weekday",
           "report_time": "Time"
         }
+      },
+      "water": {
+        "title": "Water",
+        "description": "Use and cost of warm and cold water. Your utility bill lists the prices.",
+        "data": {
+          "water": "Show water",
+          "water_price": "Price per m³ of water including waste water",
+          "warming_price": "Heating the warm water, per m³",
+          "water_fixed_per_year": "Fixed water costs per year",
+          "water_warm_entity": "Warm water meter (sensor)",
+          "water_cold_entity": "Cold water meter (sensor)"
+        },
+        "data_description": {
+          "warming_price": "Added to the water price for warm water.",
+          "water_warm_entity": "Only if the meter is read automatically. Otherwise type the reading into the card."
+        }
+      },
+      "forecast": {
+        "title": "Yearly forecast",
+        "description": "Will you have to pay extra? With an advance payment entered, the card gets a Year tab. Enter the heating price under Costs and weather.",
+        "data": {
+          "advance_monthly": "Advance payment per month",
+          "advance_new": "New advance payment per month (optional)",
+          "advance_new_from": "New advance payment starts",
+          "other_costs_per_year": "Other costs on the bill per year",
+          "bill_date": "Last bill: meters read on",
+          "bill_heat": "Last bill: heat meter",
+          "bill_warm": "Last bill: warm water meter",
+          "bill_cold": "Last bill: cold water meter"
+        },
+        "data_description": {
+          "other_costs_per_year": "Everything except heating and water, such as caretaker, insurance and waste. With water switched off, include the water costs here.",
+          "bill_date": "The readings on your last bill count like earlier readings, so a forecast is possible right away."
+        }
       }
     },
     "error": {
@@ -166,6 +202,9 @@
       },
       "cost_month": {
         "name": "Heating cost this month"
+      },
+      "year_balance": {
+        "name": "Expected additional payment"
       }
     },
     "binary_sensor": {
@@ -182,11 +221,23 @@
     "number": {
       "meter_reading": {
         "name": "Heat meter reading"
+      },
+      "water_warm_reading": {
+        "name": "Warm water meter reading"
+      },
+      "water_cold_reading": {
+        "name": "Cold water meter reading"
       }
     },
     "button": {
       "delete_reading": {
         "name": "Delete last meter reading"
+      },
+      "delete_water_warm_reading": {
+        "name": "Delete last warm water reading"
+      },
+      "delete_water_cold_reading": {
+        "name": "Delete last cold water reading"
       }
     }
   },

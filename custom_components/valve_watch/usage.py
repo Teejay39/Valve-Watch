@@ -21,6 +21,7 @@ ROUGH_FACTOR = 0.5
 MIN_UNITS = 1.0  # fewer units between two readings say nothing about the factor
 HISTORY_DAYS = 800
 MAX_READINGS = 500
+MAX_LOG = 10000  # entries of the reading log, years even with three daily meter sensors
 # Degree days (VDI 3807): only days below the heating limit count.
 ROOM_TEMPERATURE = 20.0
 HEATING_LIMIT = 15.0
@@ -79,10 +80,12 @@ class Ledger:
         self.totals: dict[str, float] = {}  # heat units per room since the start
         self.readings: list[dict[str, Any]] = []
         self.energy_total = 0.0  # running kWh estimate, never goes down (energy dashboard)
+        self.water: dict[str, list[dict[str, Any]]] = {"warm": [], "cold": []}  # readings in m³
+        self.log: list[dict[str, Any]] = []  # every reading ever entered, deleted ones stay marked
 
     # ------------------------------------------------------------------ persistence
     def to_dict(self) -> dict[str, Any]:
-        return {"days": self.days, "totals": self.totals, "readings": self.readings, "energy_total": self.energy_total}
+        return {"days": self.days, "totals": self.totals, "readings": self.readings, "energy_total": self.energy_total, "water": self.water, "log": self.log}
 
     def restore(self, data: dict[str, Any] | None) -> None:
         if not data:
@@ -91,6 +94,24 @@ class Ledger:
         self.totals = dict(data.get("totals") or {})
         self.readings = list(data.get("readings") or [])
         self.energy_total = float(data.get("energy_total") or 0.0)
+        for meter, readings in (data.get("water") or {}).items():
+            self.water[meter] = list(readings)
+        if "log" in data:
+            self.log = list(data["log"])
+        else:  # readings from before the log existed, typed or from a sensor
+            self.log = [{"ts": r["ts"], "meter": "heat", "value": r["kwh"], "source": None} for r in self.readings]
+
+    # ------------------------------------------------------------------ log
+    def _record(self, now: datetime, meter: str, value: float, source: str) -> None:
+        self.log.append({"ts": now.isoformat(), "meter": meter, "value": float(value), "source": source})
+        del self.log[:-MAX_LOG]
+
+    def _strike(self, now: datetime, meter: str, reading_ts: str) -> None:
+        """Mark a deleted reading, it stays in the log."""
+        for entry in reversed(self.log):
+            if entry["meter"] == meter and entry["ts"] == reading_ts and "deleted" not in entry:
+                entry["deleted"] = now.isoformat()
+                return
 
     # ------------------------------------------------------------------ collecting
     def _day(self, day: date) -> dict[str, Any]:
@@ -118,15 +139,28 @@ class Ledger:
         day["temp_n"] += 1
 
     # ------------------------------------------------------------------ meter
-    def add_reading(self, now: datetime, kwh: float) -> None:
+    def add_reading(self, now: datetime, kwh: float, source: str = "manual") -> None:
         if self.readings and kwh < self.readings[-1]["kwh"]:
             raise ReadingTooLow
         self.readings.append({"ts": now.isoformat(), "kwh": float(kwh), "units": dict(self.totals)})
         del self.readings[:-MAX_READINGS]
+        self._record(now, "heat", kwh, source)
 
-    def delete_last_reading(self) -> None:
+    def delete_last_reading(self, now: datetime) -> None:
         if self.readings:
-            self.readings.pop()
+            self._strike(now, "heat", self.readings.pop()["ts"])
+
+    def add_water_reading(self, now: datetime, meter: str, m3: float, source: str = "manual") -> None:
+        readings = self.water[meter]
+        if readings and m3 < readings[-1]["m3"]:
+            raise ReadingTooLow
+        readings.append({"ts": now.isoformat(), "m3": float(m3)})
+        del readings[:-MAX_READINGS]
+        self._record(now, meter, m3, source)
+
+    def delete_last_water_reading(self, now: datetime, meter: str) -> None:
+        if self.water[meter]:
+            self._strike(now, meter, self.water[meter].pop()["ts"])
 
     def intervals(self) -> list[tuple[str, str, float]]:
         """(first day, last day, kWh per unit) between readings with enough heating in between.

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "valve_watch"
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 
 # Config / options keys
 CONF_ROOMS = "rooms"
@@ -32,6 +32,24 @@ OPT_REPORT_TIME = "report_time"
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DEFAULT_REPORT_DAY = "sun"
 DEFAULT_REPORT_TIME = "18:00:00"
+
+# Water, off until switched on. Prices per cubic metre.
+OPT_WATER = "water"
+OPT_WATER_PRICE = "water_price"  # fresh and waste water, for both meters
+OPT_WARMING_PRICE = "warming_price"  # heating the warm water, on top
+OPT_WATER_FIXED = "water_fixed_per_year"
+OPT_WARM_ENTITY = "water_warm_entity"
+OPT_COLD_ENTITY = "water_cold_entity"
+
+# Forecast of the yearly utility bill, off until an advance payment is entered
+OPT_ADVANCE = "advance_monthly"
+OPT_ADVANCE_NEW = "advance_new"
+OPT_ADVANCE_FROM = "advance_new_from"
+OPT_OTHER_COSTS = "other_costs_per_year"
+OPT_BILL_DATE = "bill_date"
+OPT_BILL_HEAT = "bill_heat"
+OPT_BILL_WARM = "bill_warm"
+OPT_BILL_COLD = "bill_cold"
 
 OPT_MIN_PCT = "min_pct"
 OPT_WINDOW_MINUTES = "window_minutes"

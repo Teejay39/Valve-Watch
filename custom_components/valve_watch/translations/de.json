@@ -42,6 +42,8 @@
           "rooms_select": "Räume ändern",
           "sizes": "Heizkörpergrößen",
           "costs": "Kosten und Wetter",
+          "water": "Wasser",
+          "forecast": "Jahresprognose",
           "report": "Wochenbericht",
           "warnings": "Warnungen und Grenzwerte",
           "design": "Kartendesign"
@@ -125,6 +127,40 @@
           "report_day": "Wochentag",
           "report_time": "Uhrzeit"
         }
+      },
+      "water": {
+        "title": "Wasser",
+        "description": "Verbrauch und Kosten von Warm- und Kaltwasser. Die Preise stehen in der Heizkostenabrechnung.",
+        "data": {
+          "water": "Wasser anzeigen",
+          "water_price": "Preis pro m³ Wasser inklusive Abwasser",
+          "warming_price": "Erwärmen des Warmwassers pro m³",
+          "water_fixed_per_year": "Grundkosten Wasser pro Jahr",
+          "water_warm_entity": "Warmwasserzähler (Sensor)",
+          "water_cold_entity": "Kaltwasserzähler (Sensor)"
+        },
+        "data_description": {
+          "warming_price": "Kommt beim Warmwasser auf den Wasserpreis dazu.",
+          "water_warm_entity": "Nur falls der Zähler automatisch ausgelesen wird. Sonst den Stand in der Karte eintippen."
+        }
+      },
+      "forecast": {
+        "title": "Jahresprognose",
+        "description": "Droht eine Nachzahlung? Mit eingetragener Vorauszahlung erscheint der Reiter „Jahr“. Den Preis für Heizung unter „Kosten und Wetter“ eintragen.",
+        "data": {
+          "advance_monthly": "Vorauszahlung pro Monat",
+          "advance_new": "Neue Vorauszahlung pro Monat (optional)",
+          "advance_new_from": "Neue Vorauszahlung gilt ab",
+          "other_costs_per_year": "Übrige Nebenkosten pro Jahr",
+          "bill_date": "Abrechnung: abgelesen am",
+          "bill_heat": "Abrechnung: Stand Wärmezähler",
+          "bill_warm": "Abrechnung: Stand Warmwasser",
+          "bill_cold": "Abrechnung: Stand Kaltwasser"
+        },
+        "data_description": {
+          "other_costs_per_year": "Alles außer Heizung und Wasser, zum Beispiel Hausmeister, Versicherungen und Müll. Bei ausgeschaltetem Wasser die Wasserkosten hier mitrechnen.",
+          "bill_date": "Die Stände deiner letzten Abrechnung zählen wie ein früherer Zählerstand. So kann sofort hochgerechnet werden."
+        }
       }
     },
     "error": {
@@ -166,6 +202,9 @@
       },
       "cost_month": {
         "name": "Heizkosten Monat"
+      },
+      "year_balance": {
+        "name": "Erwartete Nachzahlung"
       }
     },
     "binary_sensor": {
@@ -182,11 +221,23 @@
     "number": {
       "meter_reading": {
         "name": "Zählerstand Wärmemenge"
+      },
+      "water_warm_reading": {
+        "name": "Zählerstand Warmwasser"
+      },
+      "water_cold_reading": {
+        "name": "Zählerstand Kaltwasser"
       }
     },
     "button": {
       "delete_reading": {
         "name": "Letzten Zählerstand löschen"
+      },
+      "delete_water_warm_reading": {
+        "name": "Letzten Warmwasserstand löschen"
+      },
+      "delete_water_cold_reading": {
+        "name": "Letzten Kaltwasserstand löschen"
       }
     }
   },

@@ -102,6 +102,8 @@ async def async_setup_entry(
     entities.append(EnergyMonthSensor(coordinator))
     entities.append(EnergyTotalSensor(coordinator))
     entities.append(CostMonthSensor(coordinator))
+    if coordinator.forecast_enabled:
+        entities.append(YearBalanceSensor(coordinator))
     entities.append(HeatingRoomsSensor(coordinator))
     entities.append(WarningsSensor(coordinator))
     async_add_entities(entities)
@@ -145,7 +147,7 @@ class HeatingRoomsSensor(HubEntity, SensorEntity):
     _attr_translation_key = "heating_rooms"
     _attr_icon = "mdi:radiator"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _unrecorded_attributes = frozenset({"rooms", "valve_watch", "card_design"})
+    _unrecorded_attributes = frozenset({"rooms", "valve_watch", "card_design", "features"})
 
     def __init__(self, coordinator: ValveWatchCoordinator) -> None:
         super().__init__(coordinator, "heating_rooms")
@@ -162,6 +164,11 @@ class HeatingRoomsSensor(HubEntity, SensorEntity):
         return {
             "valve_watch": True,
             "card_design": self.coordinator.config_entry.options.get(OPT_CARD_DESIGN, DEFAULT_CARD_DESIGN),
+            "features": [
+                name
+                for name, on in (("water", self.coordinator.water_enabled), ("year", self.coordinator.forecast_enabled))
+                if on
+            ],
             "total_rooms": len(self.coordinator.rooms),
             "hidden_rooms": sum(1 for r in data.values() if r.hidden),
             "rooms": self.coordinator.overview(),
@@ -274,3 +281,25 @@ class CostMonthSensor(HubEntity, SensorEntity):
     def native_value(self) -> float | None:
         price = self.coordinator.price
         return None if price is None else round(self.coordinator.month_kwh() * price, 2)
+
+
+class YearBalanceSensor(HubEntity, SensorEntity):
+    """Expected additional payment of the yearly bill, negative for a credit."""
+
+    _attr_translation_key = "year_balance"
+    _attr_icon = "mdi:scale-balance"
+    _attr_native_unit_of_measurement = CURRENCY_EURO
+    _attr_suggested_display_precision = 0
+
+    def __init__(self, coordinator: ValveWatchCoordinator) -> None:
+        super().__init__(coordinator, "year_balance")
+
+    @property
+    def native_value(self) -> float | None:
+        data = self.coordinator.year_forecast()
+        return None if not data or data["balance"] is None else round(data["balance"], 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.year_forecast() or {}
+        return {key: data.get(key) for key in ("year", "total", "advances", "monthly_needed", "missing")}

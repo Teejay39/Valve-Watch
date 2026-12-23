@@ -16,6 +16,8 @@ TEXT = {
         "rooms": "Am meisten: {rooms}",
         "hidden": "{room}: {p} % der Heizzeit unbemerkt, Schließwinkel prüfen.",
         "top": "{room} braucht {p} % der Wärme.",
+        "pay": "Prognose {year}: etwa {sum} € Nachzahlung.",
+        "credit": "Prognose {year}: etwa {sum} € Guthaben.",
         "more": "Trotz Wetterbereinigung {p} % mehr als in den sieben Tagen davor.",
     },
     "en": {
@@ -29,6 +31,8 @@ TEXT = {
         "rooms": "Most: {rooms}",
         "hidden": "{room}: {p} % of the heating time unnoticed, check the closing degree.",
         "top": "{room} takes {p} % of the heat.",
+        "pay": "Forecast {year}: about {sum} € to pay extra.",
+        "credit": "Forecast {year}: about {sum} € credit.",
         "more": "Even weather adjusted {p} % more than in the seven days before.",
     },
 }
@@ -62,4 +66,7 @@ def build_report(usage: dict[str, Any], language: str) -> tuple[str, str]:
         lines.append(t["rooms"].format(rooms=", ".join(top)))
     for tip in usage["tips"]:
         lines.append(t[tip["code"]].format(room=names.get(tip.get("room"), ""), p=tip["percent"]))
+    year = usage.get("year")
+    if year and year["balance"] is not None:
+        lines.append(t["pay" if year["balance"] > 0 else "credit"].format(year=year["year"], sum=num(abs(year["balance"]), 0)))
     return t["title"], "\n".join(lines)

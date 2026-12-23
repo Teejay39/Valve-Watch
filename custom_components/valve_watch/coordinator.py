@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import STATE_ON, STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfEnergy, UnitOfTemperature
+from homeassistant.const import STATE_ON, STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfEnergy, UnitOfTemperature, UnitOfVolume
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -17,7 +17,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.util import dt as dt_util
-from homeassistant.util.unit_conversion import EnergyConverter
+from homeassistant.util.unit_conversion import EnergyConverter, VolumeConverter
 
 from .const import (
     CONF_BATTERY,
@@ -32,11 +32,26 @@ from .const import (
     CONF_WIDTH,
     CONF_WINDOW,
     DOMAIN,
+    OPT_ADVANCE,
+    OPT_ADVANCE_FROM,
+    OPT_ADVANCE_NEW,
+    OPT_BILL_COLD,
+    OPT_BILL_DATE,
+    OPT_BILL_HEAT,
+    OPT_BILL_WARM,
+    OPT_COLD_ENTITY,
     OPT_FIXED,
     OPT_METER,
+    OPT_OTHER_COSTS,
+    OPT_WARM_ENTITY,
+    OPT_WARMING_PRICE,
+    OPT_WATER,
+    OPT_WATER_FIXED,
+    OPT_WATER_PRICE,
     OPT_OUTDOOR,
     OPT_PRICE,
 )
+from . import forecast
 from .engine import RoomResult, RoomTracker, Snapshot, Thresholds
 from .usage import DEFAULT_WATTS, PERIODS, Ledger, ReadingTooLow, period_dates, radiator_watts
 
@@ -200,6 +215,26 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
             self._temperature_at = slot
             self.ledger.add_temperature(now, temperature)
         self._read_meter(now)
+        self._read_water(now)
+
+    def _read_water(self, now) -> None:
+        """Take over the readings of water meter sensors once a day."""
+        if not self.water_enabled:
+            return
+        for meter, option in (("warm", OPT_WARM_ENTITY), ("cold", OPT_COLD_ENTITY)):
+            entity_id = self.config_entry.options.get(option)
+            state = self.hass.states.get(entity_id) if entity_id else None
+            value = _number(state)
+            if value is None or value <= 0:
+                continue
+            unit = state.attributes.get("unit_of_measurement")
+            if unit not in VolumeConverter.VALID_UNITS:
+                continue
+            value = VolumeConverter.convert(value, unit, UnitOfVolume.CUBIC_METERS)
+            readings = self.ledger.water[meter]
+            if readings and (readings[-1]["ts"][:10] >= now.date().isoformat() or value < readings[-1]["m3"]):
+                continue
+            self.ledger.add_water_reading(now, meter, value, "sensor")
 
     def _read_meter(self, now) -> None:
         """Take over the reading of a meter sensor once a day."""
@@ -215,7 +250,7 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         last = self.ledger.readings[-1] if self.ledger.readings else None
         if last and (last["ts"][:10] >= now.date().isoformat() or value < last["kwh"]):
             return
-        self.ledger.add_reading(now, value)
+        self.ledger.add_reading(now, value, "sensor")
 
     def _outdoor_temperature(self) -> float | None:
         entity_id = self.config_entry.options.get(OPT_OUTDOOR)
@@ -243,9 +278,103 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         self.async_update_listeners()
 
     async def async_delete_reading(self) -> None:
-        self.ledger.delete_last_reading()
+        self.ledger.delete_last_reading(dt_util.now())
         await self._usage_store.async_save(self.ledger.to_dict())
         self.async_update_listeners()
+
+    async def async_add_water_reading(self, meter: str, m3: float) -> None:
+        try:
+            self.ledger.add_water_reading(dt_util.now(), meter, m3)
+        except ReadingTooLow as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="reading_too_low") from err
+        await self._usage_store.async_save(self.ledger.to_dict())
+        self.async_update_listeners()
+
+    async def async_delete_water_reading(self, meter: str) -> None:
+        self.ledger.delete_last_water_reading(dt_util.now(), meter)
+        await self._usage_store.async_save(self.ledger.to_dict())
+        self.async_update_listeners()
+
+    def reading_log(self) -> list[dict[str, Any]]:
+        """Every reading with its time, newest first, plus the readings from the last bill."""
+        rows = [dict(entry) for entry in self.ledger.log]
+        bill_date = self._date_option(OPT_BILL_DATE)
+        if bill_date:
+            for meter, key in (("heat", OPT_BILL_HEAT), ("warm", OPT_BILL_WARM), ("cold", OPT_BILL_COLD)):
+                value = self.config_entry.options.get(key)
+                if value:
+                    rows.append({"ts": bill_date.isoformat(), "meter": meter, "value": value, "source": "bill"})
+        return sorted(rows, key=lambda row: row["ts"], reverse=True)
+
+    # ------------------------------------------------------------------ water and yearly bill
+    @property
+    def water_enabled(self) -> bool:
+        return bool(self.config_entry.options.get(OPT_WATER))
+
+    @property
+    def forecast_enabled(self) -> bool:
+        return bool(self.config_entry.options.get(OPT_ADVANCE))
+
+    def _date_option(self, key: str) -> date | None:
+        return dt_util.parse_date(self.config_entry.options.get(key) or "")
+
+    def _points(self, readings: list[dict[str, Any]], key: str, bill_key: str) -> list[forecast.Point]:
+        return forecast.points(readings, key, self._date_option(OPT_BILL_DATE), self.config_entry.options.get(bill_key))
+
+    def _water_points(self, meter: str) -> list[forecast.Point]:
+        bill_key = OPT_BILL_WARM if meter == "warm" else OPT_BILL_COLD
+        return self._points(self.ledger.water[meter], "m3", bill_key)
+
+    def water_price(self, meter: str) -> float | None:
+        """EUR per cubic metre. Warm water costs the water itself plus heating it."""
+        price = self.config_entry.options.get(OPT_WATER_PRICE)
+        if not price:
+            return None
+        warming = self.config_entry.options.get(OPT_WARMING_PRICE) or 0 if meter == "warm" else 0
+        return float(price) + float(warming)
+
+    def water(self) -> dict[str, Any] | None:
+        if not self.water_enabled:
+            return None
+        meters: dict[str, Any] = {}
+        for meter in forecast.WATER_METERS:
+            readings = self.ledger.water[meter]
+            key = f"{self.config_entry.entry_id}_water_{meter}_reading"
+            meters[meter] = {
+                **forecast.water_meter(self._water_points(meter), self.water_price(meter)),
+                "price": self.water_price(meter),
+                "reading": {"m3": readings[-1]["m3"], "ts": readings[-1]["ts"]} if readings else None,
+                "reading_entity": self.entity_id_for("number", key),
+            }
+        return {"meters": meters, "fixed_per_year": self.config_entry.options.get(OPT_WATER_FIXED) or None}
+
+    def year_forecast(self) -> dict[str, Any] | None:
+        """Expected utility bill of the running year against the advance payments."""
+        if not self.forecast_enabled:
+            return None
+        options = self.config_entry.options
+
+        def part(measured, amount: float | None, price: float | None, fixed: float) -> dict[str, Any] | None:
+            if amount is None or price is None:
+                return None
+            return {"cost": amount * price + fixed, "from": measured["from"], "to": measured["to"]}
+
+        heat = forecast.span(self._points(self.ledger.readings, "kwh", OPT_BILL_HEAT))
+        parts = {"heat": part(heat, forecast.per_year(heat, heating=True), self.price, options.get(OPT_FIXED) or 0)}
+        if self.water_enabled:
+            for meter in forecast.WATER_METERS:
+                measured = forecast.span(self._water_points(meter))
+                # the base costs of water stand with the cold water
+                fixed = (options.get(OPT_WATER_FIXED) or 0) if meter == "cold" else 0
+                parts[meter] = part(measured, forecast.per_year(measured, heating=False), self.water_price(meter), fixed)
+        return forecast.year_forecast(
+            dt_util.now().year,
+            parts,
+            options.get(OPT_OTHER_COSTS) or 0,
+            options[OPT_ADVANCE],
+            options.get(OPT_ADVANCE_NEW),
+            self._date_option(OPT_ADVANCE_FROM),
+        )
 
     @property
     def price(self) -> float | None:
@@ -276,6 +405,8 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
             "fixed_per_year": self.config_entry.options.get(OPT_FIXED) or None,
             "reading": {"kwh": readings[-1]["kwh"], "ts": readings[-1]["ts"]} if readings else None,
             "reading_entity": self.entity_id_for("number", f"{self.config_entry.entry_id}_meter_reading"),
+            "water": self.water(),
+            "year": self.year_forecast(),
         }
 
     def today_kwh(self, room: str | None = None) -> float:
