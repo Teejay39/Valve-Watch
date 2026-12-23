@@ -379,6 +379,50 @@ const hass = (lang = "de", withRooms = rooms) => ({
   lw.shadowRoot.querySelector(".u-log-toggle").click();
   ck("log: closes again", !lw.shadowRoot.querySelector(".u-log"));
 
+  // ---- photos of the meter
+  const pw = uw.document.createElement("valve-watch-card");
+  uw.document.body.appendChild(pw);
+  pw.setConfig({ view: "usage" });
+  const log = [{ ts: "2026-07-01T10:00:00+00:00", meter: "heat", value: 6000, source: "manual" }];
+  const posted = [];
+  uw.URL.createObjectURL = () => "blob:photo";
+  uw.URL.revokeObjectURL = () => {};
+  let answer = true;
+  const phass = { ...uhass, callService: async () => {},
+    callWS: async (m) => (m.type === "valve_watch/usage" ? usage : m.type === "valve_watch/readings" ? { readings: log } : {}),
+    fetchWithAuth: async (path, init) => { posted.push([path, init?.body]); return { ok: answer, status: answer ? 200 : 500, blob: async () => new uw.Blob(["x"]) }; } };
+  pw.hass = phass;
+  await wait(30);
+  const pq = (s) => pw.shadowRoot.querySelector(s);
+  const file = new uw.File(["x"], "zaehler.jpg", { type: "image/jpeg" });
+  const choose = () => { Object.defineProperty(pw._picker, "files", { value: [file], configurable: true }); pw._picker.onchange(); };
+  pq(".u-photo").click();
+  ck("photo: picker outside the shadow root", pw._picker.parentNode === pw && pw._picker.accept === "image/*");
+  choose();
+  ck("photo: chosen photo is marked", pq(".u-photo").classList.contains("on"));
+  const input = pq(".u-meter input");
+  input.value = "6000"; input.dispatchEvent(new uw.Event("input"));
+  pq(".u-save").click(); await wait(20);
+  ck("photo: sent to the new reading", posted.length === 1 && posted[0][0] === "/api/valve_watch/photos?meter=heat&ts=2026-07-01T10%3A00%3A00%2B00%3A00" && posted[0][1] === file);
+  ck("photo: mark gone after saving", !pq(".u-photo").classList.contains("on") && pw.shadowRoot.textContent.includes("Gespeichert"));
+  answer = false;
+  pq(".u-photo").click(); choose();
+  pq(".u-meter input").value = "6000"; pq(".u-meter input").dispatchEvent(new uw.Event("input"));
+  pq(".u-save").click(); await wait(20);
+  ck("photo: failed upload is told, reading stays", pw.shadowRoot.textContent.includes("Stand gespeichert, das Foto nicht"));
+  answer = true;
+  pq(".u-log-toggle").click(); await wait(10);
+  pq(".u-photo-add").click(); choose(); await wait(20);
+  ck("photo: added from the list", posted.length === 3 && posted[2][0].includes("meter=heat"));
+  log[0].photos = [{ file: "2026-07-01_100000_heat_ab.jpg", added: "2026-07-03T08:00:00+00:00", sha256: "ab" }];
+  await pw._loadLog();
+  ck("photo: later photo is dated", pq(".u-log").textContent.includes("Foto vom 3.7.2026") && pq(".u-photo-show").textContent.trim() === "Foto ansehen");
+  ck("photo: csv names the file", pw._csv().split("\r\n")[1].endsWith('"2026-07-01_100000_heat_ab.jpg"'));
+  pq(".u-photo-show").click(); await wait(20);
+  ck("photo: shown through the login", posted[3][0] === "/api/valve_watch/photos/2026-07-01_100000_heat_ab.jpg" && pq(".u-view img").src === "blob:photo");
+  pq(".u-photo-close").click();
+  ck("photo: closes", !pq(".u-view"));
+
   console.log(fails ? `\n${fails} FEHLER` : "\nALLE OK");
   process.exit(fails ? 1 : 0);
 })();

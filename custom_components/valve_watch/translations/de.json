@@ -42,8 +42,10 @@
           "rooms_select": "Räume ändern",
           "sizes": "Heizkörpergrößen",
           "costs": "Kosten und Wetter",
+          "prices": "Neue Preise ab Datum",
           "water": "Wasser",
           "forecast": "Jahresprognose",
+          "reminder": "Ableseerinnerung",
           "report": "Wochenbericht",
           "warnings": "Warnungen und Grenzwerte",
           "design": "Kartendesign"
@@ -107,7 +109,7 @@
       },
       "costs": {
         "title": "Kosten und Wetter",
-        "description": "Alles freiwillig. Den Preis findest du in deiner Heizkostenabrechnung.",
+        "description": "Alles freiwillig. Den Preis findest du in deiner Heizkostenabrechnung. Ändert er sich später, trag den neuen unter „Neue Preise ab Datum“ ein, dann bleiben alte Monate richtig.",
         "data": {
           "price_ct": "Preis pro kWh (verbrauchsabhängig)",
           "fixed_per_year": "Grundkosten pro Jahr",
@@ -161,11 +163,33 @@
           "other_costs_per_year": "Alles außer Heizung und Wasser, zum Beispiel Hausmeister, Versicherungen und Müll. Bei ausgeschaltetem Wasser die Wasserkosten hier mitrechnen.",
           "bill_date": "Die Stände deiner letzten Abrechnung zählen wie ein früherer Zählerstand. So kann sofort hochgerechnet werden."
         }
+      },
+      "prices": {
+        "title": "Neue Preise ab Datum",
+        "description": "Für Preise, die erst ab einem Tag gelten, zum Beispiel aus der nächsten Abrechnung. Leere Felder bleiben wie bisher. Gleiches Datum noch einmal speichern ersetzt den Eintrag, ohne Preise wird er gelöscht.\n\nBisher eingetragen:\n{changes}",
+        "data": {
+          "valid_from": "Gültig ab",
+          "price_ct": "Preis pro kWh",
+          "fixed_per_year": "Grundkosten pro Jahr",
+          "water_price": "Preis pro m³ Wasser inklusive Abwasser",
+          "warming_price": "Erwärmen des Warmwassers pro m³",
+          "water_fixed_per_year": "Grundkosten Wasser pro Jahr"
+        }
+      },
+      "reminder": {
+        "title": "Ableseerinnerung",
+        "description": "Einmal im Monat und am 31. Dezember eine Benachrichtigung, die Zähler abzulesen. Ohne Ziel wird nichts geschickt. Sind die Zählerstände gerade erst eingetragen, bleibt die Erinnerung aus.",
+        "data": {
+          "reminder_notify": "Senden an (notify-Aktion)",
+          "reminder_day": "Tag im Monat",
+          "reminder_time": "Uhrzeit"
+        }
       }
     },
     "error": {
       "no_rooms": "Bitte mindestens ein Thermostat auswählen.",
-      "same_entity": "Öffnungs- und Schließwinkel müssen verschiedene Entitäten sein."
+      "same_entity": "Öffnungs- und Schließwinkel müssen verschiedene Entitäten sein.",
+      "no_prices": "Bitte mindestens einen Preis eintragen."
     }
   },
   "entity": {

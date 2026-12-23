@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -10,14 +12,22 @@ from .coordinator import ValveWatchCoordinator, RoomConfig
 from .engine import RoomResult
 
 
+# Newer versions of Home Assistant link devices by id and drop the old way in 2027.8
+HAS_VIA_DEVICE_ID = "via_device_id" in getattr(DeviceInfo, "__annotations__", {})
+
+
+def hub_fields(entry_id: str) -> dict[str, Any]:
+    """The device that holds the overview entities."""
+    return {
+        "identifiers": {(DOMAIN, f"{entry_id}_hub")},
+        "name": "Valve Watch",
+        "manufacturer": "Valve Watch",
+        "entry_type": DeviceEntryType.SERVICE,
+    }
+
+
 def hub_device(entry_id: str) -> DeviceInfo:
-    """Device that holds the overview entities."""
-    return DeviceInfo(
-        identifiers={(DOMAIN, f"{entry_id}_hub")},
-        name="Valve Watch",
-        manufacturer="Valve Watch",
-        entry_type=DeviceEntryType.SERVICE,
-    )
+    return DeviceInfo(**hub_fields(entry_id))
 
 
 class HubEntity(CoordinatorEntity[ValveWatchCoordinator]):
@@ -46,7 +56,11 @@ class RoomEntity(CoordinatorEntity[ValveWatchCoordinator]):
             identifiers={(DOMAIN, f"{entry_id}_{room.key}")},
             name=room.name,
             manufacturer="Valve Watch",
-            via_device=(DOMAIN, f"{entry_id}_hub"),
+            **(
+                {"via_device_id": coordinator.hub_device_id}
+                if HAS_VIA_DEVICE_ID
+                else {"via_device": (DOMAIN, f"{entry_id}_hub")}
+            ),
         )
 
     @property

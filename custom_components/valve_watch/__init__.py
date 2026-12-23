@@ -21,11 +21,16 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    DEFAULT_REMINDER_DAY,
+    DEFAULT_REMINDER_TIME,
     DEFAULT_REPORT_DAY,
     DEFAULT_REPORT_TIME,
     DOMAIN,
     FRONTEND_URL,
     LOADER_URL,
+    OPT_REMINDER_DAY,
+    OPT_REMINDER_TARGET,
+    OPT_REMINDER_TIME,
     OPT_REPORT_DAY,
     OPT_REPORT_TARGET,
     OPT_REPORT_TIME,
@@ -33,8 +38,9 @@ from .const import (
     WEEKDAYS,
 )
 from .coordinator import ValveWatchCoordinator
-from .entity import hub_device
-from .report import build_report
+from .entity import hub_fields
+from .photos import PhotosView, PhotoUploadView
+from .report import build_reminder, build_report
 from .resource import async_add_resource, async_remove_resource
 
 _LOGGER = logging.getLogger(__name__)
@@ -111,12 +117,36 @@ def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
     async def send(now: datetime) -> None:
         if WEEKDAYS[now.weekday()] != day:
             return
-        domain, _, service = target.partition(".")
-        if not hass.services.has_service(domain, service):
-            _LOGGER.warning("Weekly report not sent, the action %s does not exist", target)
-            return
         title, message = build_report(entry.runtime_data.usage(), hass.config.language)
-        await hass.services.async_call(domain, service, {"title": title, "message": message})
+        await _notify(hass, target, title, message, "Weekly report")
+
+    entry.async_on_unload(async_track_time_change(hass, send, hour=at.hour, minute=at.minute, second=0))
+
+
+async def _notify(hass: HomeAssistant, target: str, title: str, message: str, what: str) -> None:
+    domain, _, service = target.partition(".")
+    if not hass.services.has_service(domain, service):
+        _LOGGER.warning("%s not sent, the action %s does not exist", what, target)
+        return
+    await hass.services.async_call(domain, service, {"title": title, "message": message})
+
+
+def _schedule_reminder(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
+    """Ask for meter readings once a month and on 31 December, if a notify action is chosen."""
+    target = entry.options.get(OPT_REMINDER_TARGET)
+    if not target:
+        return
+    day = int(entry.options.get(OPT_REMINDER_DAY, DEFAULT_REMINDER_DAY))
+    at = dt_util.parse_time(entry.options.get(OPT_REMINDER_TIME, DEFAULT_REMINDER_TIME))
+
+    async def send(now: datetime) -> None:
+        year_end = (now.month, now.day) == (12, 31)
+        if now.day != day and not year_end:
+            return
+        meters = entry.runtime_data.meters_to_read(now)
+        if meters:
+            title, message = build_reminder(meters, year_end, hass.config.language)
+            await _notify(hass, target, title, message, "Meter reminder")
 
     entry.async_on_unload(async_track_time_change(hass, send, hour=at.hour, minute=at.minute, second=0))
 
@@ -133,6 +163,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from homeassistant.components.frontend import add_extra_js_url
 
     card = Path(__file__).parent / "frontend" / "valve-watch-card.js"
+    http.register_view(PhotoUploadView())
+    http.register_view(PhotosView())
     await http.async_register_static_paths([StaticPathConfig(FRONTEND_URL, str(card), False)])
     digest = await hass.async_add_executor_job(_file_hash, card)
     http.register_view(CardLoaderView(f"{FRONTEND_URL}?v={VERSION}-{digest}"))
@@ -148,11 +180,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ValveWatchConfigEntry) -
     entry.runtime_data = coordinator
 
     # The overview device must exist before the room devices can point at it.
-    dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **hub_device(entry.entry_id))
+    hub = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **hub_fields(entry.entry_id))
+    coordinator.hub_device_id = hub.id
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await async_add_resource(hass)
     _schedule_report(hass, entry)
+    _schedule_reminder(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True
 

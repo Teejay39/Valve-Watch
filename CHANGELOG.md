@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- **New:** Meter reminder: a notification once a month and on 31 December that asks you to read the meters. Set it up under **Configure → Meter reminder**. It stays quiet if the readings were just entered.
+- **New:** Photos of the meters: the camera button next to a meter field saves a photo with the reading, and **All meter readings** lets you add one later and look at it. Photos are kept unchanged on your Home Assistant and need a login.
+- **New:** New prices from a date: enter the prices of your next bill under **Configure → New prices from a date**. Older days keep their old price.
+- **Fixed:** Home Assistant no longer writes warnings that Valve Watch uses functions which stop working in 2027.
+
 ## 0.4.0
 
 - **New:** A **Water** tab for your warm and cold water meters: use since the first reading, litres a day, expected use and cost per year. Switch it on under **Configure → Water**.

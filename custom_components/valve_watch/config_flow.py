@@ -37,10 +37,13 @@ from .const import (
     CONF_POWER,
     CONF_ROOMS,
     CONF_TYPE,
+    CONF_VALID_FROM,
     CONF_WIDTH,
     CONF_WINDOW,
     DEFAULT_CARD_DESIGN,
     DEFAULT_OPTIONS,
+    DEFAULT_REMINDER_DAY,
+    DEFAULT_REMINDER_TIME,
     DEFAULT_REPORT_DAY,
     DEFAULT_REPORT_TIME,
     DOMAIN,
@@ -67,11 +70,16 @@ from .const import (
     OPT_NO_RISE_HOURS,
     OPT_OUTDOOR,
     OPT_PRICE,
+    OPT_PRICE_CHANGES,
+    OPT_REMINDER_DAY,
+    OPT_REMINDER_TARGET,
+    OPT_REMINDER_TIME,
     OPT_REPORT_DAY,
     OPT_REPORT_TARGET,
     OPT_REPORT_TIME,
     OPT_STUCK_MINUTES,
     OPT_WINDOW_MINUTES,
+    PRICE_KEYS,
     SIZE_KEYS,
     WEEKDAYS,
 )
@@ -287,7 +295,7 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
         """Menu: rooms, warning limits or card design."""
         self._options = dict(self.config_entry.options)
         self._init_rooms(self._options.get(CONF_ROOMS))
-        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "sizes", "costs", "water", "forecast", "report", "warnings", "design"])
+        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "sizes", "costs", "prices", "water", "forecast", "reminder", "report", "warnings", "design"])
 
     async def _async_rooms_done(self) -> ConfigFlowResult:
         self._options = {**self.config_entry.options, CONF_ROOMS: self._rooms}
@@ -409,6 +417,61 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
         schema = {vol.Optional(k, description={"suggested_value": options.get(k)}): v for k, v in fields.items()}
         return self.async_show_form(step_id=step_id, data_schema=vol.Schema(schema))
 
+    async def async_step_prices(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """New prices from a date on. A date without any price removes that change."""
+        changes = list(self.config_entry.options.get(OPT_PRICE_CHANGES, []))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            day = user_input[CONF_VALID_FROM]
+            prices = {k: user_input[k] for k in PRICE_KEYS if user_input.get(k) is not None}
+            others = [c for c in changes if c[CONF_VALID_FROM] != day]
+            if prices:
+                others.append({CONF_VALID_FROM: day, **prices})
+            if prices or len(others) < len(changes):
+                others.sort(key=lambda c: c[CONF_VALID_FROM])
+                return self.async_create_entry(data={**self.config_entry.options, OPT_PRICE_CHANGES: others})
+            errors["base"] = "no_prices"
+
+        units = dict(zip(PRICE_KEYS, ("ct/kWh", "€", "€/m³", "€/m³", "€")))
+        schema: dict[Any, Any] = {vol.Required(CONF_VALID_FROM): DateSelector()}
+        schema.update({vol.Optional(k): _number_box(10000, unit) for k, unit in units.items()})
+        stored = [
+            f"- {c[CONF_VALID_FROM]}: " + ", ".join(f"{c[k]:g} {units[k]}" for k in PRICE_KEYS if k in c)
+            for c in changes
+        ]
+        return self.async_show_form(
+            step_id="prices",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+            description_placeholders={"changes": "\n".join(stored) or "–"},
+        )
+
+    def _notify_selector(self) -> SelectSelector:
+        targets = sorted(f"notify.{name}" for name in self.hass.services.async_services_for_domain("notify"))
+        return SelectSelector(SelectSelectorConfig(options=targets, custom_value=True))
+
+    async def async_step_reminder(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Notification to read the meters."""
+        keys = (OPT_REMINDER_TARGET, OPT_REMINDER_DAY, OPT_REMINDER_TIME)
+        if user_input is not None:
+            return self._save_optional(keys, user_input)
+        options = self.config_entry.options
+        target = options.get(OPT_REMINDER_TARGET, options.get(OPT_REPORT_TARGET))
+        return self.async_show_form(
+            step_id="reminder",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(OPT_REMINDER_TARGET, description={"suggested_value": target}): self._notify_selector(),
+                    vol.Required(
+                        OPT_REMINDER_DAY, default=options.get(OPT_REMINDER_DAY, DEFAULT_REMINDER_DAY)
+                    ): NumberSelector(NumberSelectorConfig(min=1, max=28, step=1, mode=NumberSelectorMode.BOX)),
+                    vol.Required(
+                        OPT_REMINDER_TIME, default=options.get(OPT_REMINDER_TIME, DEFAULT_REMINDER_TIME)
+                    ): TimeSelector(),
+                }
+            ),
+        )
+
     async def async_step_water(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Water meters and water prices."""
         sensor = EntitySelector(EntitySelectorConfig(domain="sensor", device_class="water"))
@@ -446,14 +509,13 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
         if user_input is not None:
             return self._save_optional(keys, user_input)
         options = self.config_entry.options
-        targets = sorted(f"notify.{name}" for name in self.hass.services.async_services_for_domain("notify"))
         return self.async_show_form(
             step_id="report",
             data_schema=vol.Schema(
                 {
                     vol.Optional(
                         OPT_REPORT_TARGET, description={"suggested_value": options.get(OPT_REPORT_TARGET)}
-                    ): SelectSelector(SelectSelectorConfig(options=targets, custom_value=True)),
+                    ): self._notify_selector(),
                     vol.Required(OPT_REPORT_DAY, default=options.get(OPT_REPORT_DAY, DEFAULT_REPORT_DAY)): SelectSelector(
                         SelectSelectorConfig(options=list(WEEKDAYS), translation_key=OPT_REPORT_DAY)
                     ),

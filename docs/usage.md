@@ -28,7 +28,7 @@ Heating time is counted per room for today, this week and this month, and how mu
 
 **Comparisons.** The current week or month is compared with the same days of the one before, only finished days. *Weather adjusted* divides by the degree days (20 °C inside, days below 15 °C outside).
 
-**Costs** are kWh × your price per kWh. Fixed costs do not depend on how much you heat and are only shown next to the month.
+**Costs** are kWh × your price per kWh, every day with the price that applied then. Fixed costs do not depend on how much you heat and are only shown next to the month.
 
 **Limits.**
 
@@ -54,7 +54,19 @@ It uses the newest reading and the oldest one of the last 400 days, so it keeps 
 
 **All meter readings** under the meter fields lists every reading with date, time and source (typed, sensor or last bill). A deleted reading stays in the list, marked with the day it was deleted. **Save as file (CSV)** exports the list. Readings saved before version 0.4.0 are listed without a source; only heating readings existed then, and deleted ones are gone.
 
-The log is your own record and is stored on your Home Assistant, so it does not prove anything by itself. If it may come to a dispute, also take a photo of the meter with its serial number and send it to yourself or your landlord.
+## Photos of the meters
+
+Tap the camera button next to a meter field before saving, or use **Add photo** in the list of readings. The file is stored as it is, in the folder `valve_watch_photos` of your Home Assistant configuration, so it is part of your backups. It is only shown after a login and is not reachable under `/local/`. A photo added on a later day is marked with that day. Up to five photos per reading, 15 MB each. Removing the integration keeps the folder.
+
+The log and the photos are your own record and are stored on your Home Assistant, so they do not prove anything by themselves. If it may come to a dispute, photograph the meter with its serial number and also send the photo to yourself or your landlord.
+
+## Meter reminder
+
+**Configure → Meter reminder** sends a notification on the chosen day of the month (1 to 28) and on 31 December. It names the meters that need a reading: heat, and with water switched on also warm and cold water. A meter with a reading from the last three days is left out, on 31 December only a reading of that day counts.
+
+## New prices
+
+The prices under **Costs and weather** and **Water** apply until the first change. Under **New prices from a date** enter the day from which new prices apply; empty fields stay as they are. The yearly forecast averages the prices over its year, for heating weighted by how much is usually heated in each month. Saving the same date again replaces the entry, saving it without a price removes it.
 
 ## Warnings
 

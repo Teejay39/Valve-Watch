@@ -25,6 +25,9 @@ The card is available in **English and German**.
 - **Yearly forecast:** expected bill against your advance payments, before the bill arrives (optional)
 - **Reading log:** every meter reading with date and time, to save as a CSV file
 - **Weekly report** as a notification, with hints where to look
+- **Meter reminder** once a month and on 31 December
+- **Photos of the meters**, saved with date and time next to the reading
+- **Price changes** from a date on, so that old months stay right
 - **Warnings:** window open, target reached but valve still open, no temperature rise, battery low, thermostat offline
 - **Sensors** per room and for the whole house, for your automations
 - **Automatic detection** of the valve entities of a Sonoff TRVZB (ZHA and Zigbee2MQTT)
@@ -137,7 +140,9 @@ YAML examples are in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/do
 | Radiator sizes | 1000 W each | Width, height and type, or the power in W |
 | Costs and weather | empty | Price per kWh, fixed costs per year, heat meter sensor, outdoor temperature |
 | Water | off | Prices per m³, fixed costs, water meter sensors |
+| New prices from a date | empty | Prices that apply from a certain day, for example from your next bill |
 | Yearly forecast | off | Advance payments, other costs, readings from the last bill |
+| Meter reminder | off | Notify action, day of the month and time |
 | Weekly report | off | Notify action, weekday and time |
 | Card design | Classic | **Classic** or **Modern**, see [Design](#design) |
 | Valve opening that counts as heating | 1 % | Below this a room is not counted as heating |

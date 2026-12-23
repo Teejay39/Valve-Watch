@@ -279,8 +279,8 @@ class CostMonthSensor(HubEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        price = self.coordinator.price
-        return None if price is None else round(self.coordinator.month_kwh() * price, 2)
+        cost = self.coordinator.month_cost()
+        return None if cost is None else round(cost, 2)
 
 
 class YearBalanceSensor(HubEntity, SensorEntity):

@@ -113,6 +113,12 @@ class Ledger:
                 entry["deleted"] = now.isoformat()
                 return
 
+    def log_entry(self, meter: str, ts: str) -> dict[str, Any] | None:
+        return next((e for e in self.log if e["meter"] == meter and e["ts"] == ts), None)
+
+    def photo_files(self) -> set[str]:
+        return {photo["file"] for entry in self.log for photo in entry.get("photos", [])}
+
     # ------------------------------------------------------------------ collecting
     def _day(self, day: date) -> dict[str, Any]:
         key = day.isoformat()
