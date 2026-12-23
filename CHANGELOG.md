@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- **Fixed:** After an update an open page often kept the old card: if you installed the update on another page of Home Assistant and then clicked around on the dashboard, every click postponed the reload. The page now reloads as soon as you change the page, or after a short pause on the dashboard. It still waits while you type, a dialog is open or you edit the dashboard. This works from the next update after this one, because the update to 0.3.1 is still handled by the old card.
+
 ## 0.3.0
 
 - **New:** A **Consumption** tab in the card: energy today, this week and this month per room and for the whole home, a chart of the last 14 days and the comparison with last week or month, also weather adjusted. A valve that is only slightly open now counts less than a fully open one, and large radiators count more (**Configure → Radiator sizes**).
