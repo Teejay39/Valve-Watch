@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- **Changed: new settings menu, the same in all my integrations.** Task Board, Garage, Valve Watch and Lebensretter now share one structure. If you know one, you know them all. You find it under **Settings → Devices & services → Valve Watch → Configure**.
+- **Changed:** The menu always starts with **General** and **Notifications**. After that come the categories only Valve Watch has: **Rooms**, **Radiator sizes**, **Warnings and limits**, **Costs and weather**, **Water**, **Yearly forecast**. Each category is saved on its own.
+- **Changed:** Setting up the integration follows the same pattern everywhere: it only asks for what is needed, everything else can be changed later. All your existing settings are kept.
+- **Changed:** The card design moved to **General**, the weekly report to **Notifications**.
+- **New:** Choose the language of the card and the weekly report: automatic (same as Home Assistant, as before), Deutsch or English.
+- **New:** Language and card design can be chosen right when you add Valve Watch. Both are preset, so you can simply continue.
+
 ## 0.4.0
 
 - **New:** A **Water** tab for your warm and cold water meters: use since the first reading, litres a day, expected use and cost per year. Switch it on under **Configure → Water**.

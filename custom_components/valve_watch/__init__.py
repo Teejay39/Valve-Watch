@@ -21,11 +21,13 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    DEFAULT_LANGUAGE,
     DEFAULT_REPORT_DAY,
     DEFAULT_REPORT_TIME,
     DOMAIN,
     FRONTEND_URL,
     LOADER_URL,
+    OPT_LANGUAGE,
     OPT_REPORT_DAY,
     OPT_REPORT_TARGET,
     OPT_REPORT_TIME,
@@ -115,7 +117,10 @@ def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
         if not hass.services.has_service(domain, service):
             _LOGGER.warning("Weekly report not sent, the action %s does not exist", target)
             return
-        title, message = build_report(entry.runtime_data.usage(), hass.config.language)
+        language = entry.options.get(OPT_LANGUAGE, DEFAULT_LANGUAGE)
+        if language == DEFAULT_LANGUAGE:
+            language = hass.config.language
+        title, message = build_report(entry.runtime_data.usage(), language)
         await hass.services.async_call(domain, service, {"title": title, "message": message})
 
     entry.async_on_unload(async_track_time_change(hass, send, hour=at.hour, minute=at.minute, second=0))

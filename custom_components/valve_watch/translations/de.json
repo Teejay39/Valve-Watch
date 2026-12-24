@@ -1,6 +1,14 @@
 {
   "config": {
     "step": {
+      "user": {
+        "title": "Valve Watch",
+        "description": "Sprache und Aussehen. Du kannst alles später unter „Konfigurieren“ ändern.",
+        "data": {
+          "language": "Sprache der Karte und der Benachrichtigungen",
+          "card_design": "Design der Karte"
+        }
+      },
       "rooms_select": {
         "title": "Heizkörper auswählen",
         "description": "Wähle alle Thermostate, deren echte Ventilöffnung überwacht werden soll.",
@@ -32,6 +40,9 @@
     },
     "abort": {
       "single_instance_allowed": "Valve Watch ist bereits eingerichtet."
+    },
+    "create_entry": {
+      "default": "Valve Watch ist eingerichtet. Füge jetzt die Karte „Valve Watch“ zu deinem Dashboard hinzu. Alles Weitere findest du unter „Konfigurieren“."
     }
   },
   "options": {
@@ -39,18 +50,37 @@
       "init": {
         "title": "Valve Watch",
         "menu_options": {
-          "rooms_select": "Räume ändern",
+          "general": "Allgemein",
+          "notifications": "Benachrichtigungen",
+          "rooms_select": "Räume",
           "sizes": "Heizkörpergrößen",
+          "warnings": "Warnungen und Grenzwerte",
           "costs": "Kosten und Wetter",
           "water": "Wasser",
-          "forecast": "Jahresprognose",
-          "report": "Wochenbericht",
-          "warnings": "Warnungen und Grenzwerte",
-          "design": "Kartendesign"
+          "forecast": "Jahresprognose"
+        }
+      },
+      "general": {
+        "title": "Allgemein",
+        "data": {
+          "language": "Sprache der Karte und der Benachrichtigungen",
+          "card_design": "Design der Karte"
+        },
+        "data_description": {
+          "card_design": "Klassisch ist die bekannte Liste. Modern zeigt jeden Raum als eigene Kachel. Eine einzelne Karte kann im Karten-Editor davon abweichen."
+        }
+      },
+      "notifications": {
+        "title": "Benachrichtigungen",
+        "description": "Der Wochenbericht: einmal pro Woche eine Nachricht mit Verbrauch, Vergleich und Tipps. Leer = kein Bericht.",
+        "data": {
+          "report_notify": "Wochenbericht senden an",
+          "report_day": "Wochentag",
+          "report_time": "Uhrzeit"
         }
       },
       "rooms_select": {
-        "title": "Heizkörper auswählen",
+        "title": "Räume",
         "description": "Wähle alle Thermostate, deren echte Ventilöffnung überwacht werden soll.",
         "data": {
           "climates": "Thermostate"
@@ -73,6 +103,16 @@
           "battery_entity": "Für die Warnung „Batterie fast leer“."
         }
       },
+      "size": {
+        "title": "Heizkörpergrößen",
+        "description": "**{room} ({progress})**\n\nGröße des Heizkörpers. Breite, Höhe und Typ messen, **oder** die Leistung vom Datenblatt eintragen. Leer lassen geht auch, dann wird mit 1000 W gerechnet.",
+        "data": {
+          "width_cm": "Breite",
+          "height_cm": "Höhe",
+          "radiator_type": "Typ",
+          "power_w": "Leistung (ersetzt die Maße)"
+        }
+      },
       "warnings": {
         "title": "Warnungen und Grenzwerte",
         "description": "Ab wann gilt ein Heizkörper als heizend und wann wird gewarnt?",
@@ -83,26 +123,6 @@
           "no_rise_hours": "Dauerheizen ohne Temperaturanstieg: warnen nach",
           "no_rise_delta": "…bei weniger Anstieg als",
           "battery_low": "Batterie niedrig ab"
-        }
-      },
-      "design": {
-        "title": "Kartendesign",
-        "description": "Aussehen der Valve-Watch-Karte. Eine einzelne Karte kann im Karten-Editor davon abweichen.",
-        "data": {
-          "card_design": "Design"
-        },
-        "data_description": {
-          "card_design": "Klassisch ist die bekannte Liste. Modern zeigt jeden Raum als eigene Kachel."
-        }
-      },
-      "size": {
-        "title": "{room} ({progress})",
-        "description": "Größe des Heizkörpers. Breite, Höhe und Typ messen, **oder** die Leistung vom Datenblatt eintragen. Leer lassen geht auch, dann wird mit 1000 W gerechnet.",
-        "data": {
-          "width_cm": "Breite",
-          "height_cm": "Höhe",
-          "radiator_type": "Typ",
-          "power_w": "Leistung (ersetzt die Maße)"
         }
       },
       "costs": {
@@ -117,15 +137,6 @@
         "data_description": {
           "outdoor_entity": "Sensor oder Wetter-Entität, für den wetterbereinigten Vergleich.",
           "meter_entity": "Falls dein Zähler automatisch ausgelesen wird: Valve Watch übernimmt einmal am Tag den Stand."
-        }
-      },
-      "report": {
-        "title": "Wochenbericht",
-        "description": "Einmal pro Woche eine Benachrichtigung mit Verbrauch, Vergleich und Tipps. Ohne Ziel wird nichts geschickt.",
-        "data": {
-          "report_notify": "Senden an (notify-Aktion)",
-          "report_day": "Wochentag",
-          "report_time": "Uhrzeit"
         }
       },
       "water": {
@@ -242,6 +253,13 @@
     }
   },
   "selector": {
+    "language": {
+      "options": {
+        "auto": "Automatisch (wie Home Assistant)",
+        "de": "Deutsch",
+        "en": "English"
+      }
+    },
     "card_design": {
       "options": {
         "classic": "Klassisch",

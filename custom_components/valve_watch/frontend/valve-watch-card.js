@@ -5,7 +5,7 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.4.0";
+const FALLBACK_VERSION = "0.5.0";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- reload after an update
@@ -561,7 +561,9 @@ class ValveWatchCard extends HTMLElement {
   }
 
   // ------------------------------------------------------------------ data
+  /** Chosen in the settings of the integration, otherwise the language of Home Assistant. */
   _lang() {
+    if (this._langSetting === "de" || this._langSetting === "en") return this._langSetting;
     return (this._hass?.language || "en").toLowerCase().startsWith("de") ? "de" : "en";
   }
 
@@ -575,6 +577,7 @@ class ValveWatchCard extends HTMLElement {
     let st = this._config?.entity ? hass.states[this._config.entity] : null;
     if (!st) st = Object.values(hass.states).find((s) => s.attributes?.valve_watch === true);
     if (!st) return null;
+    this._langSetting = st.attributes.language; // stays while the integration reloads, so the text does not flicker
     let rooms = (st.attributes.rooms || []).slice();
     if (this._config.sort === "valve") rooms.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
     if (this._config.sort === "name") rooms.sort((a, b) => a.name.localeCompare(b.name, this._lang()));
