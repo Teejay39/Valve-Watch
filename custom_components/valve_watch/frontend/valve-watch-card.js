@@ -5,7 +5,7 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.6.0";
+const FALLBACK_VERSION = "0.7.0";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- reload after an update
@@ -113,6 +113,28 @@ const TEXT = {
     source_idle: (c) => `100 − Schließwinkel (${c} %)`,
     source_off: "Thermostat ist aus",
     source_unknown: "Zustand unklar, größerer Wert",
+    meters: "Zählerstände",
+    meters_close: "Schließen",
+    meters_hint: "Alle Zähler an einer Stelle. Leere Felder bleiben unverändert.",
+    meters_save: "Speichern",
+    meter_need: "Bitte auch den Stand eintragen",
+    sort_label: "Sortierung",
+    sort_room: "Nach Räumen",
+    sort_manual: "Selbst sortiert",
+    sort_setup: "Wie eingerichtet",
+    sort_valve: "Ventil offen",
+    sort_name: "Name",
+    reorder: "Reihenfolge ändern",
+    done: "Fertig",
+    drag_hint: "Zum Verschieben am Griff ziehen",
+    drag: (n) => `${n} verschieben, Pfeiltasten hoch und runter`,
+    sort_failed: "Die Sortierung wurde nicht gespeichert.",
+    target: (v) => `Soll ${v}°`,
+    offline: "nicht erreichbar",
+    tips_n: (n) => `${n} ${n === 1 ? "Tipp" : "Tipps"}`,
+    more_info: "Mehr dazu",
+    year_projection: "Aufs Jahr gerechnet",
+    year_how: "So wird gerechnet",
     heat_time: "Heizdauer",
     today: "heute",
     week: "Woche",
@@ -142,11 +164,13 @@ const TEXT = {
     ed_entity: "Valve-Watch-Sensor (optional)",
     ed_title: "Titel",
     ed_hours: "Verlauf in Stunden",
-    ed_timeline: "Verlauf anzeigen",
+    ed_timeline: "Verlauf in den Details",
     ed_sort: "Sortierung",
-    ed_sort_default: "wie eingerichtet",
+    ed_sort_default: "in der Karte gewählt",
     ed_sort_valve: "nach Ventilöffnung",
     ed_sort_name: "nach Name",
+    ed_sort_room: "nach Räumen",
+    ed_sort_manual: "selbst sortiert",
     ed_design: "Design",
     ed_design_auto: "wie in den Einstellungen",
     ed_design_classic: "Klassisch",
@@ -203,7 +227,6 @@ const TEXT = {
     meter: "Zählerstand",
     meter_last: (v, d) => `Zuletzt ${v} am ${d}`,
     meter_none: "Noch kein Zählerstand",
-    meter_save: "Speichern",
     meter_saved: "Gespeichert",
     meter_low: "Kleiner als der letzte Stand",
     meter_bad: "Bitte eine Zahl eingeben",
@@ -243,6 +266,28 @@ const TEXT = {
     source_idle: (c) => `100 − closing degree (${c} %)`,
     source_off: "thermostat is off",
     source_unknown: "state unclear, higher value",
+    meters: "Meter readings",
+    meters_close: "Close",
+    meters_hint: "All meters in one place. Empty fields stay as they are.",
+    meters_save: "Save",
+    meter_need: "Please enter the reading too",
+    sort_label: "Sorting",
+    sort_room: "By room",
+    sort_manual: "My order",
+    sort_setup: "As set up",
+    sort_valve: "Valve opening",
+    sort_name: "Name",
+    reorder: "Change order",
+    done: "Done",
+    drag_hint: "Drag the handle to move",
+    drag: (n) => `Move ${n}, arrow keys up and down`,
+    sort_failed: "The sorting was not saved.",
+    target: (v) => `target ${v}°`,
+    offline: "unreachable",
+    tips_n: (n) => `${n} ${n === 1 ? "hint" : "hints"}`,
+    more_info: "More",
+    year_projection: "Projected over a year",
+    year_how: "How this is worked out",
     heat_time: "Heating time",
     today: "today",
     week: "week",
@@ -272,11 +317,13 @@ const TEXT = {
     ed_entity: "Valve Watch sensor (optional)",
     ed_title: "Title",
     ed_hours: "History in hours",
-    ed_timeline: "Show history",
+    ed_timeline: "History in the details",
     ed_sort: "Sorting",
-    ed_sort_default: "as set up",
+    ed_sort_default: "as chosen in the card",
     ed_sort_valve: "by valve opening",
     ed_sort_name: "by name",
+    ed_sort_room: "by room",
+    ed_sort_manual: "my order",
     ed_design: "Design",
     ed_design_auto: "as in the settings",
     ed_design_classic: "Classic",
@@ -333,7 +380,6 @@ const TEXT = {
     meter: "Meter reading",
     meter_last: (v, d) => `Last ${v} on ${d}`,
     meter_none: "No reading yet",
-    meter_save: "Save",
     meter_saved: "Saved",
     meter_low: "Lower than the last reading",
     meter_bad: "Please enter a number",
@@ -364,9 +410,11 @@ const STYLE = `
   }
   :host([dark]) { --hc-heat: #e76624; --hc-hidden: #9887ef; }
   ha-card { padding: 16px; overflow: visible; }
-  .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 4px; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .top > div { min-width: 0; }
   h2 { margin: 0; font-size: 1.25rem; font-weight: 500; color: var(--primary-text-color); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .meta { display: block; margin-top: 2px; font-size: .875rem; color: var(--secondary-text-color); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
           border: 1px solid var(--hc-track); font-size: .8125rem; color: var(--primary-text-color); white-space: nowrap; }
   .chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -374,24 +422,41 @@ const STYLE = `
   .chip.hidden i { background: var(--hc-hidden); }
   .chip.warn i { background: var(--hc-warn); }
   .chip.quiet i { background: var(--secondary-text-color); opacity: .5; }
-  .hint { font-size: .75rem; color: var(--secondary-text-color); margin: 0 0 6px; }
-  .room { border-top: 1px solid var(--hc-track); padding: 10px 0 8px; }
-  .head { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid;
-          grid-template-columns: 1fr auto auto 20px; align-items: center; gap: 4px 12px; border-radius: 8px; }
-  .head:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-  .name { font-weight: 500; color: var(--primary-text-color); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .temps { color: var(--secondary-text-color); font-size: .875rem; white-space: nowrap; }
-  .pct { font-variant-numeric: tabular-nums; font-weight: 500; min-width: 3.2em; text-align: right; color: var(--primary-text-color); }
-  .chev { --mdc-icon-size: 20px; color: var(--secondary-text-color); transition: transform .15s; }
-  .open .chev { transform: rotate(180deg); }
-  .warnmark { --mdc-icon-size: 18px; color: var(--hc-warn); vertical-align: -4px; margin-left: 6px; }
-  .bar { height: 8px; border-radius: 4px; background: var(--hc-track); margin: 8px 0 6px; overflow: hidden; }
-  .bar i { display: block; height: 100%; border-radius: 4px; background: var(--hc-heat); min-width: 0; transition: width .4s; }
+  .btn { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; min-height: 32px;
+         border-radius: 999px; border: 1px solid var(--hc-track); font-size: .8125rem; color: var(--primary-text-color); cursor: pointer; white-space: nowrap; --mdc-icon-size: 18px; }
+  .btn:focus-visible, .fold:focus-visible, .handle:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .btn.due { border-color: var(--hc-heat); color: var(--hc-heat); }
+  .btn.on { border-color: var(--hc-heat); background: var(--hc-heat); color: #fff; }
+  .tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 8px 0; }
+  .note { font-size: .8125rem; color: var(--warning-color, #ffa600); margin: 6px 0; }
+  .rooms { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 6px; }
+  .gh { font-size: .75rem; color: var(--secondary-text-color); padding: 10px 12px 2px; }
+  .g { min-width: 0; border-top: 1px solid var(--hc-track); }
+  .room { --c: var(--success-color, #43a047); }
+  .room + .room { border-top: 1px solid var(--hc-track); }
+  .room.heat { --c: var(--hc-heat); }
+  .room.hidden { --c: var(--hc-hidden); }
+  .room.warn { --c: var(--hc-warn); }
+  .room.off { --c: var(--disabled-text-color, #9e9e9e); }
+  .head { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; align-items: center; gap: 0 10px;
+          grid-template-columns: 4px minmax(0, 1fr) auto 48px; padding: 9px 12px 9px 0; min-height: 56px; }
+  .head:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; border-radius: 8px; }
+  .st { align-self: stretch; border-radius: 0 3px 3px 0; background: var(--c); }
+  .nm { min-width: 0; }
+  .name { display: block; font-weight: 500; color: var(--primary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status { display: block; font-size: .75rem; color: var(--c); margin-top: 2px; }
+  .temps { text-align: right; white-space: nowrap; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+  .temps small { display: block; font-size: .6875rem; color: var(--secondary-text-color); }
+  .pct { text-align: right; white-space: nowrap; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+  .warnmark { --mdc-icon-size: 16px; color: var(--hc-warn); vertical-align: -3px; margin-left: 6px; }
+  .bar { display: block; height: 4px; border-radius: 2px; background: var(--hc-track); margin-top: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; background: var(--hc-heat); min-width: 0; transition: width .4s; }
   .bar.hidden i { background: var(--hc-hidden); }
-  .status { font-size: .8125rem; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; }
-  .status ha-icon { --mdc-icon-size: 16px; }
-  .status.hidden { color: var(--primary-text-color); }
-  .status.hidden ha-icon { color: var(--hc-hidden); }
+  .handle { all: unset; justify-self: end; align-self: stretch; display: flex; align-items: center; justify-content: center; width: 48px;
+            cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; color: var(--secondary-text-color); }
+  .edit .head { cursor: default; padding-right: 0; }
+  .lift { position: relative; z-index: 1; box-shadow: 0 6px 18px rgba(0,0,0,.45); background: var(--card-background-color, #fff) !important; }
+  .lift .handle { cursor: grabbing; }
   .strip { display: flex; align-items: flex-end; gap: 2px; height: 24px; margin-top: 6px; }
   .strip b { flex: 1 1 0; min-width: 0; border-radius: 2px 2px 0 0; background: var(--hc-track); height: 2px; }
   .strip b.heat { background: var(--hc-heat); }
@@ -399,7 +464,8 @@ const STYLE = `
   .strip b.nodata { opacity: .4; height: 1px; }
   .strip b:hover { outline: 2px solid var(--primary-text-color); outline-offset: 1px; }
   .axis { display: flex; justify-content: space-between; font-size: .6875rem; color: var(--secondary-text-color); margin-top: 2px; }
-  .detail { display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  .cap { font-size: .75rem; color: var(--secondary-text-color); margin-top: 10px; }
+  .detail { display: none; margin: 0 8px 8px; padding: 10px 12px; border-radius: 10px; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
   .open .detail { display: block; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: .875rem; }
   dt { color: var(--secondary-text-color); }
@@ -411,7 +477,7 @@ const STYLE = `
   .empty { padding: 8px 0; color: var(--secondary-text-color); }
   .tip { position: fixed; z-index: 10; pointer-events: none; padding: 4px 8px; border-radius: 6px; font-size: .75rem;
          background: var(--primary-text-color); color: var(--card-background-color, #fff); white-space: nowrap; display: none; }
-  @media (prefers-reduced-motion: reduce) { .bar i, .chev { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
   .tabs, .periods { display: flex; gap: 4px; padding: 3px; margin: 8px 0 10px; border-radius: 999px; background: var(--secondary-background-color, rgba(127,127,127,.1)); }
   .tabs button, .periods button { all: unset; flex: 1; text-align: center; padding: 5px 8px; border-radius: 999px; cursor: pointer;
           font-size: .875rem; color: var(--secondary-text-color); }
@@ -423,6 +489,18 @@ const STYLE = `
   .u-big b { font-size: 2rem; font-weight: 600; line-height: 1.2; }
   .u-big span { font-size: 1.25rem; }
   .u-sub { font-size: .8125rem; color: var(--secondary-text-color); margin-top: 2px; }
+  .box { margin-top: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--hc-track); }
+  .u .box h3 { margin: 0 0 8px; }
+  .box .u-table { margin: 0; }
+  .box > .u-chart { margin-top: 10px; }
+  .row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; }
+  .fold { all: unset; box-sizing: border-box; width: 100%; display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+          font-size: .875rem; color: var(--primary-text-color); --mdc-icon-size: 20px; }
+  .fold + * { margin-top: 8px; }
+  .meters .row { margin: 0; font-size: .875rem; color: var(--primary-text-color); }
+  .u-save { all: unset; box-sizing: border-box; display: block; width: 100%; text-align: center; margin-top: 8px; padding: 10px; border-radius: 999px;
+          cursor: pointer; background: var(--hc-heat); color: #fff; font-weight: 500; }
+  .u-save:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
   .u h3 { margin: 16px 0 8px; font-size: .875rem; font-weight: 600; color: var(--primary-text-color); }
   .u-chart { display: flex; align-items: flex-end; gap: 3px; height: 64px; }
   .u-chart b { flex: 1 1 0; border-radius: 3px 3px 0 0; background: var(--hc-heat); min-height: 2px; }
@@ -445,50 +523,26 @@ const STYLE = `
   .u-log div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 4px 0; border-top: 1px solid var(--hc-track); }
   .u-log small { width: 100%; color: var(--secondary-text-color); }
   .u-log .gone b { text-decoration: line-through; }
-  .u-meter .u-photo { padding: 8px 12px; background: transparent; color: var(--primary-text-color); border: 1px solid var(--hc-track); --mdc-icon-size: 20px; white-space: nowrap; }
+  .u-meter .u-photo { border-radius: 8px; cursor: pointer; padding: 8px 12px; background: transparent; color: var(--primary-text-color); border: 1px solid var(--hc-track); --mdc-icon-size: 20px; white-space: nowrap; }
   .u-meter .u-photo.on { border-color: var(--hc-heat); color: var(--hc-heat); }
   .u-log .u-link { margin: 2px 12px 0 0; font-size: .8125rem; }
   .u-view { margin-top: 8px; }
   .u-view img { display: block; max-width: 100%; max-height: 420px; border-radius: 8px; }
   .u-view a { display: inline-block; margin-top: 14px; margin-right: 16px; font-size: .875rem; color: var(--primary-color); }
-  .u-meter button { padding: 8px 16px; border: 0; border-radius: 8px; font: inherit; cursor: pointer; background: var(--hc-heat); color: #fff; }
 `;
 
-/* Design "Modern": one tile per room. Only added to the card when it is in use, Classic stays as it is. */
+/* Design "Modern": boxes per room. Only added to the card when it is in use. */
 const MODERN_STYLE = `
   .vc { container-type: inline-size; }
-  .vc .top { flex-wrap: nowrap; align-items: flex-start; margin: 0; }
   .vc h2 { font-weight: 600; }
-  .vc .meta { display: block; margin-top: 2px; font-size: .875rem; color: var(--secondary-text-color); }
-  .vc .pill { --c: var(--success-color, #43a047); flex: none; padding: 4px 14px; border-radius: 999px; font-size: .875rem; white-space: nowrap;
-              color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
-  .vc .pill.warn { --c: var(--error-color, #db4437); }
-  .vc .pill.hidden { --c: var(--hc-hidden); }
-  .vc .pill.heat { --c: var(--hc-heat); }
-  .vc .hint { margin: 12px 0 0; }
-  .vc .rooms { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start;
-               margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--divider-color); }
-  @container (min-width: 700px) { .vc .rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .vc .room { --c: var(--success-color, #43a047); display: flex; gap: 12px; padding: 12px; border: 0; border-left: 4px solid var(--c);
-              border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
-  .vc .room.heat { --c: var(--hc-heat); }
-  .vc .room.hidden { --c: var(--hc-hidden); }
-  .vc .room.warn { --c: var(--error-color, #db4437); }
-  .vc .room.off { --c: var(--disabled-text-color, #9e9e9e); }
-  .vc .ico { flex: none; width: 24px; padding-top: 1px; --mdc-icon-size: 22px; color: var(--secondary-text-color); }
-  .vc .body { flex: 1; min-width: 0; }
-  .vc .warnmark { color: var(--error-color, #db4437); }
-  @container (max-width: 460px) {
-    .vc .head { grid-template-columns: minmax(0, 1fr) auto 20px; }
-    .vc .name { grid-area: 1 / 1; }
-    .vc .temps { grid-area: 2 / 1; }
-    .vc .pct { grid-area: 1 / 2; }
-    .vc .chev { grid-area: 1 / 3; }
-  }
-  .vc .bar { height: 6px; }
-  .vc .detail { padding: 10px 0 0; border-top: 1px solid var(--divider-color); border-radius: 0; background: none; }
-  .vc .warnlist ha-icon { color: var(--error-color, #db4437); }
+  .vc .rooms { gap: 8px; align-items: start; }
+  @container (min-width: 700px) { .vc .rooms:not(.edit) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .vc .g { border: 0; border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+  .vc .box { border: 0; background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+  .vc .detail { margin: 0; border-top: 1px solid var(--divider-color); border-radius: 0; background: none; }
 `;
+
+const CSS_ESCAPE = (value) => String(value).replace(/["\\]/g, "\\$&");
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -523,6 +577,14 @@ class ValveWatchCard extends HTMLElement {
     this._photos = {}; // chosen for the next reading, per meter
     this._view_photo = null; // the stored photo that is open
     this._logNote = null;
+    this._meters = false; // the page for the meter readings is open
+    this._folds = new Set(); // opened explanations and hints
+    this._pref = null; // sorting chosen here, until Home Assistant reports it back
+    this._sortMenu = false;
+    this._edit = false; // radiators are being moved
+    this._drag = null;
+    this._sortNote = false;
+    this._saving = false;
     this.attachShadow({ mode: "open" });
   }
 
@@ -530,6 +592,9 @@ class ValveWatchCard extends HTMLElement {
   setConfig(config) {
     this._config = { show_timeline: true, hours: 24, sort: "default", design: "auto", view: "now", show_usage: true, ...config };
     this._view = null;
+    this._meters = false;
+    this._edit = false;
+    this._sortMenu = false;
     this._sig = "";
     this._render();
   }
@@ -548,6 +613,7 @@ class ValveWatchCard extends HTMLElement {
     clearTimeout(this._histTimer);
     this._readyOn?.removeEventListener("ready", this._onReady);
     this._readyOn = null;
+    this._drag?.(); // the card goes away while a radiator is dragged
   }
 
   _listen() {
@@ -568,7 +634,7 @@ class ValveWatchCard extends HTMLElement {
 
   getCardSize() {
     const n = (this._data()?.rooms || []).length;
-    return 1 + n * 2;
+    return 2 + n;
   }
 
   set hass(hass) {
@@ -577,12 +643,12 @@ class ValveWatchCard extends HTMLElement {
     this._listen();
     this.toggleAttribute("dark", !!hass.themes?.darkMode);
     const data = this._data();
-    const sig = JSON.stringify([data?.state, data?.rooms, data?.design, data?.features, this._lang()]);
+    const sig = JSON.stringify([data?.state, data?.rooms, data?.design, data?.features, data?.view, data?.due, this._lang()]);
     if (sig !== this._sig) {
       this._sig = sig;
       this._render();
     }
-    if (data && this._shown() !== "now" && Date.now() - this._usageAt > 60 * 1000) this._loadUsage();
+    if (data && this._needsUsage() && Date.now() - this._usageAt > 60 * 1000) this._loadUsage();
     if (!data) this._histAt = 0; // integration is (re)starting: load again as soon as it is back
     else if (Date.now() - this._histAt > 5 * 60 * 1000) this._loadHistory();
   }
@@ -605,10 +671,36 @@ class ValveWatchCard extends HTMLElement {
     if (!st) st = Object.values(hass.states).find((s) => s.attributes?.valve_watch === true);
     if (!st) return null;
     this._langSetting = st.attributes.language; // stays while the integration reloads, so the text does not flicker
-    let rooms = (st.attributes.rooms || []).slice();
-    if (this._config.sort === "valve") rooms.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
-    if (this._config.sort === "name") rooms.sort((a, b) => a.name.localeCompare(b.name, this._lang()));
-    return { state: st.state, rooms, total: st.attributes.total_rooms ?? rooms.length, design: st.attributes.card_design, features: st.attributes.features || [] };
+    const stored = st.attributes.view || {};
+    // what was just chosen here counts until Home Assistant reports it back
+    if (this._pref && JSON.stringify([this._pref.sort, this._pref.order]) === JSON.stringify([stored.sort, stored.order])) this._pref = null;
+    const view = this._pref || { sort: stored.sort || "room", order: stored.order || [] };
+    const sort = this._fixedSort() || view.sort;
+    const rooms = ValveWatchCard.sortRooms(st.attributes.rooms || [], sort, view.order, this._lang());
+    return {
+      state: st.state, rooms, sort, view, total: st.attributes.total_rooms ?? rooms.length, design: st.attributes.card_design,
+      features: st.attributes.features || [], due: st.attributes.meters_due || [],
+    };
+  }
+
+  /** A sorting set in the card options wins over the one chosen on the card. */
+  _fixedSort() {
+    const sort = this._config?.sort;
+    return ["room", "manual", "valve", "name"].includes(sort) ? sort : null;
+  }
+
+  static sortRooms(list, sort, order, lang) {
+    const rooms = list.slice();
+    const byName = (a, b) => a.localeCompare(b, lang);
+    if (sort === "valve") rooms.sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
+    if (sort === "name") rooms.sort((a, b) => byName(a.name, b.name));
+    // radiators without an area come last, otherwise as set up
+    if (sort === "room") rooms.sort((a, b) => !a.area - !b.area || byName(a.area || "", b.area || ""));
+    if (sort === "manual") {
+      const at = (r) => (order.includes(r.key) ? order.indexOf(r.key) : order.length); // new ones go to the end
+      rooms.sort((a, b) => at(a) - at(b));
+    }
+    return rooms;
   }
 
   /** Chosen for this card (design) or in the settings of the integration ("auto"). */
@@ -716,6 +808,10 @@ class ValveWatchCard extends HTMLElement {
     return ["now", "usage", ...["water", "year"].filter((f) => features.includes(f))];
   }
 
+  _needsUsage() {
+    return this._meters || this._shown() !== "now";
+  }
+
   _shown() {
     const view = this._view || this._config?.view;
     return this._views().includes(view) ? view : "now";
@@ -733,7 +829,7 @@ class ValveWatchCard extends HTMLElement {
     } finally {
       this._usageBusy = false;
     }
-    if (this._shown() !== "now") this._render();
+    if (this._needsUsage()) this._render();
   }
 
   _kwh(value) {
@@ -778,9 +874,8 @@ class ValveWatchCard extends HTMLElement {
     const top = Math.max(0.001, ranked[0]?.[1].kwh || 0);
     const rooms = ranked
       .map(([key, v]) => {
-        const share = p.kwh > 0 ? Math.round((v.kwh / p.kwh) * 100) : 0;
         const money = v.cost === null ? "" : ` · ${this._eur(v.cost)}`;
-        return `<div class="u-room"><span>${esc(names[key])}</span><span>${esc(`${this._kwh(v.kwh)}${money} · ${share} %`)}</span>
+        return `<div class="u-room"><span>${esc(names[key])}</span><span>${esc(`${this._kwh(v.kwh)}${money}`)}</span>
           <div class="bar"><i style="width:${Math.round((v.kwh / top) * 100)}%"></i></div></div>`;
       })
       .join("");
@@ -792,32 +887,55 @@ class ValveWatchCard extends HTMLElement {
     });
     if (u.rooms.some((r) => !r.sized)) tips.push(t.tip_sizes);
 
-    const last = u.reading
-      ? t.meter_last(`${this._num(u.reading.kwh, 3)} kWh`, new Date(u.reading.ts).toLocaleDateString(this._lang()))
-      : t.meter_none;
+    const more = [];
+    const main = this._period === "day" && p.previous_kwh !== null ? compare[0] : p.change !== null ? compare[0] : "";
+    more.push(...compare.filter((x) => x !== main), t.heated(this._dur(p.heat_min)));
+    if (this._period === "month" && u.fixed_per_year && u.price !== null) more.push(t.fixed(this._eur(u.fixed_per_year / 12)));
+    if (!u.calibrated) more.push(t.rough);
 
     return `<div class="u">
       <div class="periods">${periods}</div>
-      <div class="u-big"><b>${esc(approx + this._kwh(p.kwh))}</b>${p.cost === null ? "" : `<span>${esc(approx + this._eur(p.cost))}</span>`}</div>
-      ${compare.length ? `<div class="u-sub u-compare">${esc(compare.join(" · "))}</div>` : ""}
-      <div class="u-sub">${esc(t.heated(this._dur(p.heat_min)))}</div>
-      ${this._period === "month" && u.fixed_per_year && u.price !== null ? `<div class="u-sub">${esc(t.fixed(this._eur(u.fixed_per_year / 12)))}</div>` : ""}
-      <h3>${esc(t.chart_title)}</h3><div class="u-chart">${chart}</div>
-      <h3>${esc(t.by_room)}</h3>${rooms}
-      ${tips.length ? `<h3>${esc(t.tips)}</h3><ul class="u-tips">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-      <h3>${esc(t.meter)}</h3>
-      <div class="u-sub">${esc(last)}</div>
-      ${this._meterField("heat", "kWh", t.meter)}
-      ${u.calibrated ? "" : `<div class="u-sub">${esc(t.rough)}</div>`}
-      ${this._logBlock()}
+      <div class="box"><div class="u-big"><b>${esc(approx + this._kwh(p.kwh))}</b>${p.cost === null ? "" : `<span>${esc(approx + this._eur(p.cost))}</span>`}</div>
+        ${main ? `<div class="u-sub u-compare">${esc(main)}</div>` : ""}
+        <div class="u-chart" title="${esc(t.chart_title)}">${chart}</div><div class="u-sub">${esc(t.chart_title)}</div></div>
+      <div class="box"><h3>${esc(t.by_room)}</h3>${rooms}</div>
+      ${tips.length ? this._fold("tips", t.tips_n(tips.length), `<ul class="u-tips">${tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`) : ""}
+      ${this._fold("usage", t.more_info, more.map((x) => `<div class="u-sub">${esc(x)}</div>`).join(""))}
     </div>`;
+  }
+
+  /** A line that opens what is rarely needed. */
+  _fold(key, label, content) {
+    const open = this._folds.has(key);
+    return `<div class="box"><button class="fold" data-fold="${key}" aria-expanded="${open}"><span>${esc(label)}</span><ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button>${
+      open ? `<div>${content}</div>` : ""
+    }</div>`;
+  }
+
+  // ------------------------------------------------------------------ page for all meter readings
+  _metersBody(data) {
+    const t = this._t();
+    const u = this._usage;
+    const head = `<div class="top"><h2>${esc(t.meters)}</h2><button class="btn u-close"><ha-icon icon="mdi:close"></ha-icon>${esc(t.meters_close)}</button></div>`;
+    const water = data.features.includes("water");
+    if (!u || (water && !u.water)) return `${head}<div class="empty">${esc(t.loading)}</div>`;
+    const meter = (key, unit, reading, digits) => {
+      const last = reading
+        ? t.meter_last(`${this._num(reading[digits], 3)} ${unit}`, new Date(reading.ts).toLocaleDateString(this._lang()))
+        : t.meter_none;
+      return `<div class="box"><div class="row"><span>${esc(t["w_" + key])}</span><span class="u-sub">${esc(last)}</span></div>${this._meterField(key, unit, t["w_" + key])}</div>`;
+    };
+    const fields = [meter("heat", "kWh", u.reading, "kwh")];
+    if (water) for (const key of ["warm", "cold"]) fields.push(meter(key, "m³", u.water.meters[key].reading, "m3"));
+    return `<div class="u meters">${head}<div class="u-sub">${esc(t.meters_hint)}</div>${fields.join("")}
+      <button class="u-save">${esc(t.meters_save)}</button>${this._logBlock()}</div>`;
   }
 
   _meterField(key, unit, label) {
     const t = this._t();
     const note = this._notes[key];
     const chosen = !!this._photos[key];
-    return `<div class="u-meter" data-meter="${key}"><input type="text" inputmode="decimal" aria-label="${esc(label)} (${unit})" placeholder="${unit}" value="${esc(this._inputs[key] || "")}"><button class="u-photo ${chosen ? "on" : ""}" aria-label="${esc(t.photo_add)}" aria-pressed="${chosen}" title="${esc(t.photo_add)}"><ha-icon icon="${chosen ? "mdi:camera-check" : "mdi:camera-outline"}"></ha-icon></button><button class="u-save">${esc(t.meter_save)}</button></div>
+    return `<div class="u-meter" data-meter="${key}"><input type="text" inputmode="decimal" aria-label="${esc(label)} (${unit})" placeholder="${unit}" value="${esc(this._inputs[key] || "")}"><button class="u-photo ${chosen ? "on" : ""}" aria-label="${esc(t.photo_add)}" aria-pressed="${chosen}" title="${esc(t.photo_add)}"><ha-icon icon="${chosen ? "mdi:camera-check" : "mdi:camera-outline"}"></ha-icon></button></div>
       <div class="u-sub u-note">${esc(note ? t[note] : "")}</div>`;
   }
 
@@ -956,31 +1074,26 @@ class ValveWatchCard extends HTMLElement {
     const t = this._t();
     const water = this._usage?.water;
     if (!water) return `<div class="empty">${esc(t.loading)}</div>`;
-    const meters = ["warm", "cold"].map((key) => [key, water.meters[key]]);
-    const known = meters.filter(([, m]) => m.amount !== null);
-    const amount = known.reduce((sum, [, m]) => sum + m.amount, 0);
-    const cost = known.length && known.every(([, m]) => m.cost !== null) ? known.reduce((sum, [, m]) => sum + m.cost, 0) : null;
-    const head = known.length
-      ? `<div class="u-big"><b>${esc(this._m3(amount))}</b>${cost === null ? "" : `<span>${esc(this._eur(cost))}</span>`}</div>
-         <div class="u-sub">${esc(t.water_total)}</div>`
-      : `<div class="u-sub">${esc(t.water_need)}</div>`;
-    const parts = meters
-      .map(([key, m]) => {
-        const lines = [];
-        if (m.amount !== null) {
-          const money = m.cost === null ? "" : ` · ${this._eur(m.cost)}`;
-          lines.push(`${this._m3(m.amount)}${money} ${t.since_date(this._date(m.since))} · ${t.per_day(this._num(m.litres_per_day, 0))}`);
-        }
+    const year = [];
+    const boxes = ["warm", "cold"]
+      .map((key) => {
+        const m = water.meters[key];
         if (m.per_year !== null) {
           const money = m.cost_per_year === null ? "" : ` · ${this._eur(m.cost_per_year)}`;
-          lines.push(t.per_year(`${this._m3(m.per_year)}${money}`));
+          year.push(`${t["w_" + key]}: ${t.per_year(`${this._m3(m.per_year)}${money}`)}`);
         }
-        lines.push(m.reading ? t.meter_last(`${this._num(m.reading.m3, 3)} m³`, this._date(m.reading.ts)) : t.meter_none);
-        return `<h3>${esc(t["w_" + key])}</h3>${lines.map((x) => `<div class="u-sub">${esc(x)}</div>`).join("")}${this._meterField(key, "m³", t["w_" + key])}`;
+        const body =
+          m.amount === null
+            ? `<div class="u-sub">${esc(t.water_need)}</div>`
+            : `<div class="u-big"><b>${esc(this._m3(m.amount))}</b>${m.cost === null ? "" : `<span>${esc(this._eur(m.cost))}</span>`}</div>
+               <div class="u-sub">${esc(t.per_day(this._num(m.litres_per_day, 0)))}</div>`;
+        const since = m.amount === null ? "" : ` ${t.since_date(this._date(m.since))}`;
+        return `<div class="box"><div class="u-sub">${esc(t["w_" + key] + since)}</div>${body}</div>`;
       })
       .join("");
-    const fixed = water.fixed_per_year ? `<div class="u-sub">${esc(t.water_fixed(this._eur(water.fixed_per_year)))}</div>` : "";
-    return `<div class="u">${head}${fixed}${parts}${this._logBlock()}</div>`;
+    if (water.fixed_per_year) year.push(t.water_fixed(this._eur(water.fixed_per_year)));
+    const lines = year.map((x) => `<div class="u-sub">${esc(x)}</div>`).join("");
+    return `<div class="u">${boxes}${lines ? this._fold("water", t.year_projection, lines) : ""}</div>`;
   }
 
   _yearBody() {
@@ -1001,12 +1114,11 @@ class ValveWatchCard extends HTMLElement {
     const basis = Object.entries(y.parts)
       .filter(([, part]) => part)
       .map(([key, part]) => `${t["w_" + key]} ${this._date(part.from)} – ${this._date(part.to)}`);
-    const notes = [];
-    if (y.total !== null) notes.push(t.year_needed(round(y.monthly_needed)));
-    if (y.missing.length) notes.push(t.year_missing(y.missing.map((key) => t["w_" + key]).join(", ")));
-    if (basis.length) notes.push(t.year_basis(basis.join(", ")));
-    notes.push(t.year_note);
-    return `<div class="u">${head}<div class="u-table">${table}</div>${notes.map((x) => `<div class="u-sub">${esc(x)}</div>`).join("")}</div>`;
+    const line = (x) => `<div class="u-sub">${esc(x)}</div>`;
+    const needed = y.total !== null ? line(t.year_needed(round(y.monthly_needed))) : "";
+    const missing = y.missing.length ? line(t.year_missing(y.missing.map((key) => t["w_" + key]).join(", "))) : "";
+    const how = (basis.length ? line(t.year_basis(basis.join(", "))) : "") + line(t.year_note);
+    return `<div class="u"><div class="box">${head}${needed}${missing}</div><div class="box"><div class="u-table">${table}</div></div>${this._fold("year", t.year_how, how)}</div>`;
   }
 
   /** "12345", "12.345,5" and "12,345.5" are all fine. */
@@ -1017,15 +1129,41 @@ class ValveWatchCard extends HTMLElement {
     return /^\d+(\.\d+)?$/.test(s) ? Number(s) : null;
   }
 
+  async _saveAll() {
+    if (this._saving || !this._usage) return;
+    this._saving = true;
+    try {
+      let saved = false;
+      for (const key of ["heat", "warm", "cold"]) {
+        if (this._inputs[key]?.trim()) saved = (await this._saveReading(key)) || saved;
+        else if (this._photos[key]) this._notes[key] = "meter_need";
+      }
+      if (saved) {
+        this._usageAt = 0;
+        await this._loadUsage();
+        if (this._log) await this._loadLog();
+      }
+    } finally {
+      this._saving = false;
+    }
+    this._render();
+  }
+
+  /** True if the reading was saved. */
   async _saveReading(key) {
     const u = this._usage;
-    const source = key === "heat" ? u : u.water.meters[key];
+    const source = key === "heat" ? u : u.water?.meters[key];
+    if (!source) return false;
     const last = key === "heat" ? source.reading?.kwh : source.reading?.m3;
-    const value = ValveWatchCard.parseReading(this._inputs[key] || "");
+    const value = ValveWatchCard.parseReading(this._inputs[key]);
     if (value === null) this._notes[key] = "meter_bad";
     else if (last !== undefined && value < last) this._notes[key] = "meter_low";
     else {
-      await this._hass.callService("number", "set_value", { entity_id: source.reading_entity, value });
+      try {
+        await this._hass.callService("number", "set_value", { entity_id: source.reading_entity, value });
+      } catch (err) {
+        return false; // Home Assistant shows the reason itself, the typed value stays
+      }
       this._inputs[key] = "";
       this._notes[key] = "meter_saved";
       const photo = this._photos[key];
@@ -1035,11 +1173,69 @@ class ValveWatchCard extends HTMLElement {
         const row = rows.find((r) => r.meter === key && r.source === "manual" && !r.deleted && r.value === value);
         if (!row || (await this._sendPhoto(key, row.ts, photo))) this._notes[key] = "meter_photo_failed";
       }
-      this._usageAt = 0;
-      await this._loadUsage();
-      if (this._log) await this._loadLog();
+      return true;
     }
+    return false;
+  }
+
+  // ------------------------------------------------------------------ sorting
+  async _setView(change) {
+    const data = this._data();
+    if (!data) return;
+    const pref = { sort: data.view.sort, order: data.view.order, ...change };
+    this._pref = pref;
+    this._sortNote = false;
     this._render();
+    try {
+      await this._hass.callWS({ type: "valve_watch/set_view", ...change });
+    } catch (err) {
+      if (this._pref === pref) this._pref = null;
+      this._sortNote = true;
+      this._render();
+    }
+  }
+
+  /** Move a radiator by one place with the keyboard. */
+  _move(key, step) {
+    const order = this._data().rooms.map((r) => r.key);
+    const from = order.indexOf(key);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    order.splice(to, 0, ...order.splice(from, 1));
+    this._setView({ sort: "manual", order });
+    this.shadowRoot.querySelector(`.room[data-key="${CSS_ESCAPE(key)}"] .handle`)?.focus();
+  }
+
+  /** Drag with mouse or finger. The dragged box stays where it is in the page, the others move around it,
+   * so the browser keeps sending the pointer events. */
+  _startDrag(handle, ev) {
+    if (this._drag || ev.button > 0) return;
+    ev.preventDefault();
+    const box = handle.closest(".g");
+    const list = box.parentNode;
+    const middle = (el) => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2;
+    const move = (e) => {
+      if (e.pointerId !== ev.pointerId) return;
+      e.preventDefault();
+      while (box.previousElementSibling && e.clientY < middle(box.previousElementSibling)) list.insertBefore(box.previousElementSibling, box.nextSibling);
+      while (box.nextElementSibling && e.clientY > middle(box.nextElementSibling)) list.insertBefore(box.nextElementSibling, box);
+    };
+    const stop = (e) => {
+      if (e && e.pointerId !== ev.pointerId) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      this._drag = null;
+      box.classList.remove("lift");
+      const order = [...list.querySelectorAll(".room")].map((el) => el.dataset.key);
+      if (order.join() !== this._data()?.rooms.map((r) => r.key).join()) this._setView({ sort: "manual", order });
+      else this._render();
+    };
+    this._drag = stop;
+    box.classList.add("lift");
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
   }
 
   // ------------------------------------------------------------------ formatting
@@ -1069,121 +1265,124 @@ class ValveWatchCard extends HTMLElement {
 
   // ------------------------------------------------------------------ rendering
   _render() {
-    if (!this._config) return;
+    if (!this._config || this._drag) return;
     const t = this._t();
     const data = this._data();
     const modern = !!data && this._design() === "modern";
     const view = data ? this._shown() : "now";
-    const usage = view !== "now";
+    const meters = !!data && this._meters;
     // do not rebuild the card under the cursor while the meter reading is typed
-    if (usage && this.shadowRoot.activeElement?.tagName === "INPUT") return;
-    const tabs =
-      this._config.show_usage === false
-        ? ""
-        : `<div class="tabs">${this._views()
-            .map((v) => `<button data-view="${v}" class="${v === this._shown() ? "on" : ""}" aria-pressed="${v === this._shown()}">${esc(t["tab_" + v])}</button>`)
-            .join("")}</div>`;
+    if (meters && this.shadowRoot.activeElement?.tagName === "INPUT") return;
     let body;
-    if (!data) {
-      body = `<div class="empty">${esc(t.no_entity)}</div>`;
-    } else if (usage) {
-      const title = `<div class="top"><h2>${esc(this._config.title || t.title)}</h2></div>`;
-      const content = view === "water" ? this._waterBody() : view === "year" ? this._yearBody() : this._usageBody();
-      body = `${modern ? `<div class="vc">${title}</div>` : title}${tabs}${content}`;
-    } else if (modern) {
-      body = this._modernBody(data, tabs);
-    } else {
-      const heating = data.rooms.filter((r) => r.heating).length;
-      const hidden = data.rooms.filter((r) => r.hidden).length;
-      const warns = data.rooms.reduce((s, r) => s + r.warnings.length, 0);
-      const chips = [
-        `<span class="chip heat"><i></i>${esc(t.heating_of(heating, data.total))}</span>`,
-        hidden ? `<span class="chip hidden"><i></i>${esc(t.hidden_n(hidden))}</span>` : "",
-        warns ? `<span class="chip warn"><i></i>${esc(t.warn_n(warns))}</span>` : "",
-        !hidden && !warns ? `<span class="chip quiet"><i></i>${esc(t.all_quiet)}</span>` : "",
-      ].join("");
-      const hint =
-        this._config.show_timeline !== false && this._hist
-          ? `<p class="hint">${esc(t.timeline(this._hist.hours))}</p>`
-          : "";
-      body = `<div class="top"><h2>${esc(this._config.title || t.title)}</h2><div class="chips">${chips}</div></div>${tabs}${hint}${data.rooms
-        .map((r) => this._room(r))
-        .join("")}`;
+    if (!data) body = `<div class="empty">${esc(t.no_entity)}</div>`;
+    else if (meters) body = this._metersBody(data);
+    else {
+      const tabs =
+        this._config.show_usage === false || this._edit
+          ? ""
+          : `<div class="tabs">${this._views()
+              .map((v) => `<button data-view="${v}" class="${v === view ? "on" : ""}" aria-pressed="${v === view}">${esc(t["tab_" + v])}</button>`)
+              .join("")}</div>`;
+      const content =
+        view === "water" ? this._waterBody() : view === "year" ? this._yearBody() : view === "usage" ? this._usageBody() : this._nowBody(data);
+      body = `${this._header(data, view, modern)}${tabs}${content}`;
     }
     const scrolled = this.shadowRoot.querySelector(".u-log")?.scrollTop || 0;
-    this.shadowRoot.innerHTML = `<style>${STYLE}${modern ? MODERN_STYLE : ""}</style><ha-card>${body}</ha-card><div class="tip"></div>`;
+    this.shadowRoot.innerHTML = `<style>${STYLE}${modern ? MODERN_STYLE : ""}</style><ha-card>${modern ? `<div class="vc">${body}</div>` : body}</ha-card><div class="tip"></div>`;
     const log = this.shadowRoot.querySelector(".u-log");
     if (log) log.scrollTop = scrolled;
     this._bind();
   }
 
-  _room(r) {
-    const open = this._open.has(r.key);
-    return `<div class="room ${open ? "open" : ""}" data-key="${esc(r.key)}">
-      ${this._roomParts(r, open)}
-    </div>`;
-  }
-
-  /** Name, valve bar, status, timeline and details of one room, shared by both designs. */
-  _roomParts(r, open) {
-    const t = this._t();
-    const pct = r.pct === null || r.pct === undefined ? null : r.pct;
-    const temps = r.current !== null && r.setpoint !== null ? `${this._num(r.current)} → ${this._num(r.setpoint)} °C` : "";
-    const warn = r.warnings.length
-      ? `<ha-icon class="warnmark" icon="mdi:alert-outline" title="${esc(t.warnings)}"></ha-icon>`
-      : "";
-
-    let status;
-    if (r.hidden) {
-      status = `<div class="status hidden"><ha-icon icon="mdi:eye-off-outline"></ha-icon><span><b>${esc(t.hidden_label)}</b> · ${esc(
-        t.thermostat_says
-      )}: ${esc(this._action(r))}, ${esc(t.valve_open(pct))}</span></div>`;
-    } else {
-      status = `<div class="status"><span>${esc(t.thermostat_says)}: ${esc(this._action(r))}${
-        r.heating ? " · " + esc(t.valve_open(pct)) : ""
-      }</span></div>`;
-    }
-
-    return `<button class="head" aria-expanded="${open}" aria-label="${esc(r.name)}">
-        <span class="name">${esc(r.name)}${warn}</span>
-        <span class="temps">${esc(temps)}</span>
-        <span class="pct">${pct === null ? "–" : pct + " %"}</span>
-        <ha-icon class="chev" icon="mdi:chevron-down"></ha-icon>
-      </button>
-      <div class="bar ${r.hidden ? "hidden" : ""}" role="img" aria-label="${esc(t.valve_real)} ${pct ?? "–"} %"><i style="width:${pct ?? 0}%"></i></div>
-      ${status}
-      ${this._strip(r)}
-      <div class="detail">${this._detail(r)}</div>`;
-  }
-
-  // ------------------------------------------------------------------ design "Modern"
-  _modernBody(data, tabs = "") {
+  _header(data, view, modern) {
     const t = this._t();
     const heating = data.rooms.filter((r) => r.heating).length;
     const hidden = data.rooms.filter((r) => r.hidden).length;
     const warns = data.rooms.reduce((s, r) => s + r.warnings.length, 0);
-    const [state, text] = warns
-      ? ["warn", t.warn_n(warns)]
-      : hidden
-        ? ["hidden", t.hidden_n(hidden)]
-        : heating
-          ? ["heat", t.heating_n(heating)]
-          : ["quiet", t.all_quiet];
-    const meta = [t.heating_of(heating, data.total), hidden ? t.hidden_n(hidden) : ""].filter(Boolean).join(" · ");
-    const hint =
-      this._config.show_timeline !== false && this._hist ? `<p class="hint">${esc(t.timeline(this._hist.hours))}</p>` : "";
-    return `<div class="vc"><div class="top"><div><h2>${esc(this._config.title || t.title)}</h2><span class="meta">${esc(meta)}</span></div>
-      <span class="pill ${state}">${esc(text)}</span></div>${tabs}${hint}<div class="rooms">${data.rooms.map((r) => this._tile(r)).join("")}</div></div>`;
+    let summary = "";
+    if (view === "now" && this._edit) summary = `<span class="meta">${esc(t.drag_hint)}</span>`;
+    else if (view === "now" && modern) {
+      const parts = [t.heating_of(heating, data.total), hidden ? t.hidden_n(hidden) : "", warns ? t.warn_n(warns) : ""];
+      summary = `<span class="meta">${esc(parts.filter(Boolean).join(" · "))}</span>`;
+    } else if (view === "now") {
+      summary = `<div class="chips">${[
+        `<span class="chip heat"><i></i>${esc(t.heating_of(heating, data.total))}</span>`,
+        hidden ? `<span class="chip hidden"><i></i>${esc(t.hidden_n(hidden))}</span>` : "",
+        warns ? `<span class="chip warn"><i></i>${esc(t.warn_n(warns))}</span>` : "",
+        !hidden && !warns ? `<span class="chip quiet"><i></i>${esc(t.all_quiet)}</span>` : "",
+      ].join("")}</div>`;
+    }
+    const meters =
+      this._config.show_usage === false || this._edit
+        ? ""
+        : `<button class="btn u-meters ${data.due.length ? "due" : ""}"><ha-icon icon="mdi:counter"></ha-icon>${esc(t.meters)}</button>`;
+    return `<div class="top"><div><h2>${esc(this._config.title || t.title)}</h2>${summary}</div>${meters}</div>`;
   }
 
-  _tile(r) {
+  _sortTools(data) {
+    const t = this._t();
+    if (this._edit) return `<div class="tools"><button class="btn on u-done"><ha-icon icon="mdi:check"></ha-icon>${esc(t.done)}</button></div>`;
+    const fixed = this._fixedSort();
+    if (data.rooms.length < 2 || (fixed && fixed !== "manual")) return "";
+    const reorder = data.sort === "manual" ? `<button class="btn u-reorder"><ha-icon icon="mdi:drag-horizontal-variant"></ha-icon>${esc(t.reorder)}</button>` : "";
+    if (fixed) return `<div class="tools">${reorder}</div>`;
+    const options = this._sortMenu
+      ? ["room", "manual", "setup", "valve", "name"]
+          .map((k) => `<button class="btn u-sort ${k === data.sort ? "on" : ""}" data-sort="${k}" aria-pressed="${k === data.sort}">${esc(t["sort_" + k])}</button>`)
+          .join("")
+      : "";
+    return `<div class="tools">${this._sortMenu ? "" : reorder}<button class="btn u-sortmenu" aria-expanded="${this._sortMenu}" aria-label="${esc(t.sort_label)}"><ha-icon icon="mdi:sort-variant"></ha-icon>${
+      esc(t["sort_" + data.sort])
+    }</button></div>${options ? `<div class="tools">${options}</div>` : ""}`;
+  }
+
+  _nowBody(data) {
+    const t = this._t();
+    // by room: one box per area, with its name if it holds more than one radiator
+    const groups = [];
+    for (const r of data.rooms) {
+      const last = groups[groups.length - 1];
+      if (data.sort === "room" && !this._edit && r.area && last?.area === r.area) last.rooms.push(r);
+      else groups.push({ area: r.area, rooms: [r] });
+    }
+    const boxes = groups
+      .map(
+        (g) =>
+          `<div class="g">${g.rooms.length > 1 ? `<div class="gh">${esc(g.area)}</div>` : ""}${g.rooms.map((r) => this._room(r)).join("")}</div>`
+      )
+      .join("");
+    const note = this._sortNote ? `<div class="note">${esc(t.sort_failed)}</div>` : "";
+    return `${this._sortTools(data)}${note}<div class="rooms ${this._edit ? "edit" : ""}">${boxes}</div>`;
+  }
+
+  _room(r) {
+    const t = this._t();
+    const open = !this._edit && this._open.has(r.key);
     const off = r.mode === "off" || r.available === false;
     const state = r.warnings.length ? "warn" : off ? "off" : r.hidden ? "hidden" : r.heating ? "heat" : "ok";
-    const icon = r.available === false ? "mdi:radiator-disabled" : r.mode === "off" ? "mdi:radiator-off" : "mdi:radiator";
-    const open = this._open.has(r.key);
+    const pct = r.pct === null || r.pct === undefined ? null : r.pct;
+    // only what needs attention gets a second line
+    const status = [];
+    if (r.hidden) status.push(t.hidden_label);
+    if (r.warnings.length) status.push(...r.warnings.map((code) => t["w_" + code] || code));
+    else if (r.available === false) status.push(t.offline);
+    else if (r.mode === "off") status.push(t.action_off);
+    if (!status.length && r.heating) status.push(t.action_heating);
+    const warn = r.warnings.length ? `<ha-icon class="warnmark" icon="mdi:alert-outline" title="${esc(t.warnings)}"></ha-icon>` : "";
+    const temps =
+      r.current === null || r.current === undefined
+        ? ""
+        : `${esc(this._num(r.current))}°${r.setpoint === null || r.setpoint === undefined ? "" : `<small>${esc(t.target(this._num(r.setpoint)))}</small>`}`;
+    const inner = `<i class="st"></i>
+      <span class="nm"><span class="name">${esc(r.name)}${warn}</span>${status.length ? `<span class="status">${esc(status.join(" · "))}</span>` : ""}</span>
+      <span class="temps">${temps}</span>`;
+    if (this._edit)
+      return `<div class="room ${state}" data-key="${esc(r.key)}"><div class="head">${inner}<button class="handle" aria-label="${esc(t.drag(r.name))}"><ha-icon icon="mdi:drag-horizontal-variant"></ha-icon></button></div></div>`;
     return `<div class="room ${state} ${open ? "open" : ""}" data-key="${esc(r.key)}">
-      <ha-icon class="ico" icon="${icon}"></ha-icon>
-      <div class="body">${this._roomParts(r, open)}</div>
+      <button class="head" aria-expanded="${open}">${inner}
+        <span class="pct">${pct === null ? "–" : pct + " %"}<span class="bar ${r.hidden ? "hidden" : ""}" role="img" aria-label="${esc(t.valve_real)} ${pct ?? "–"} %"><i style="width:${pct ?? 0}%"></i></span></span>
+      </button>
+      <div class="detail">${open ? this._detail(r) + this._strip(r) : ""}</div>
     </div>`;
   }
 
@@ -1207,7 +1406,7 @@ class ValveWatchCard extends HTMLElement {
         return `<b class="${cls}" style="height:${height}px" data-tip="${esc(tip)}"></b>`;
       })
       .join("");
-    return `<div class="strip">${bars}</div><div class="axis"><span>${esc(t.hours_ago(h.hours))}</span><span>${esc(t.now)}</span></div>`;
+    return `<div class="cap">${esc(t.timeline(h.hours))}</div><div class="strip">${bars}</div><div class="axis"><span>${esc(t.hours_ago(h.hours))}</span><span>${esc(t.now)}</span></div>`;
   }
 
   _detail(r) {
@@ -1246,7 +1445,56 @@ class ValveWatchCard extends HTMLElement {
 
   _bind() {
     const root = this.shadowRoot;
-    root.querySelectorAll(".head").forEach((btn) => {
+    const on = (selector, fn) => root.querySelectorAll(selector).forEach((el) => el.addEventListener("click", () => fn(el)));
+    on(".u-meters", () => {
+      this._meters = true;
+      this._notes = {};
+      this._render();
+      this._loadUsage();
+    });
+    on(".u-close", () => {
+      root.activeElement?.blur?.();
+      this._meters = false;
+      this._log = null;
+      this._closePhoto();
+      this._render();
+    });
+    on(".u-sortmenu", () => {
+      this._sortMenu = !this._sortMenu;
+      this._render();
+    });
+    on(".u-sort", (el) => {
+      this._sortMenu = false;
+      const sort = el.dataset.sort;
+      const data = this._data();
+      // the own order starts with what is on screen, ready to be moved
+      this._edit = sort === "manual";
+      this._setView(sort === "manual" && !data.view.order.length ? { sort, order: data.rooms.map((r) => r.key) } : { sort });
+    });
+    on(".u-reorder", () => {
+      this._edit = true;
+      this._render();
+    });
+    on(".u-done", () => {
+      this._edit = false;
+      this._render();
+    });
+    on(".fold", (el) => {
+      const key = el.dataset.fold;
+      if (!this._folds.delete(key)) this._folds.add(key);
+      this._render();
+    });
+    root.querySelectorAll(".handle").forEach((handle) => {
+      const key = handle.closest(".room").dataset.key;
+      handle.addEventListener("pointerdown", (ev) => this._startDrag(handle, ev));
+      handle.addEventListener("touchstart", (ev) => ev.stopPropagation(), { passive: true }); // no swiping to the next view
+      handle.addEventListener("keydown", (ev) => {
+        if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+        ev.preventDefault();
+        this._move(key, ev.key === "ArrowUp" ? -1 : 1);
+      });
+    });
+    root.querySelectorAll("button.head").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.closest(".room").dataset.key;
         if (this._open.has(key)) this._open.delete(key);
@@ -1257,6 +1505,7 @@ class ValveWatchCard extends HTMLElement {
     root.querySelectorAll(".tabs button").forEach((btn) =>
       btn.addEventListener("click", () => {
         this._view = btn.dataset.view;
+        this._sortMenu = false;
         this._notes = {};
         this._render();
         if (this._view !== "now") this._loadUsage();
@@ -1275,7 +1524,7 @@ class ValveWatchCard extends HTMLElement {
       input.addEventListener("keydown", (ev) => {
         if (ev.key !== "Enter") return;
         input.blur();
-        this._saveReading(key);
+        this._saveAll();
       });
       field.querySelector(".u-photo").addEventListener("click", () => {
         if (this._photos[key]) {
@@ -1288,10 +1537,10 @@ class ValveWatchCard extends HTMLElement {
           this._render();
         });
       });
-      field.querySelector(".u-save").addEventListener("click", () => {
-        root.activeElement?.blur?.();
-        this._saveReading(key);
-      });
+    });
+    on(".u-save", () => {
+      root.activeElement?.blur?.();
+      this._saveAll();
     });
     root.querySelector(".u-log-toggle")?.addEventListener("click", () => {
       if (!this._log) return this._loadLog();
@@ -1386,6 +1635,8 @@ class ValveWatchCardEditor extends HTMLElement {
               { value: "default", label: t.ed_sort_default },
               { value: "valve", label: t.ed_sort_valve },
               { value: "name", label: t.ed_sort_name },
+              { value: "room", label: t.ed_sort_room },
+              { value: "manual", label: t.ed_sort_manual },
             ],
           },
         },

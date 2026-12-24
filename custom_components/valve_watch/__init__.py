@@ -21,6 +21,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CARD_SORTS,
     DEFAULT_REMINDER_DAY,
     DEFAULT_REMINDER_TIME,
     DEFAULT_LANGUAGE,
@@ -108,6 +109,24 @@ def ws_readings(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     connection.send_result(msg["id"], {"readings": entries[0].runtime_data.reading_log()})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/set_view",
+        vol.Optional("sort"): vol.In(CARD_SORTS),
+        vol.Optional("order"): vol.All([cv.string], vol.Length(max=200)),
+    }
+)
+@websocket_api.async_response
+async def ws_set_view(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The card changed how the radiators are sorted."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "Valve Watch is not set up")
+        return
+    await entries[0].runtime_data.async_set_card_view(msg.get("sort"), msg.get("order"))
+    connection.send_result(msg["id"])
+
+
 def _language(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> str:
     """Language of the notifications: as chosen in the settings, otherwise as in Home Assistant."""
     language = entry.options.get(OPT_LANGUAGE, DEFAULT_LANGUAGE)
@@ -163,6 +182,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Serve the dashboard card and load it into the frontend."""
     websocket_api.async_register_command(hass, ws_usage)
     websocket_api.async_register_command(hass, ws_readings)
+    websocket_api.async_register_command(hass, ws_set_view)
     http = getattr(hass, "http", None)
     if http is None:
         _LOGGER.debug("HTTP not available, dashboard card not registered")

@@ -17,7 +17,10 @@ The card is available in **English and German**.
 
 - **Real valve opening per room**, next to what the thermostat says
 - **Heating while idle** badge for rooms that heat without the thermostat showing it
-- **Timeline** of the last 24 hours per room, with hidden heating in purple
+- **Short list:** one line per radiator, with a second line only when something needs your attention
+- **Sorting in the card:** by room (the areas of Home Assistant), by dragging radiators yourself, by valve opening or by name, the same on every device
+- **One place for all meter readings:** the button **Meter readings** turns orange when a reading is due
+- **Timeline** of the last 24 hours in the details of a room, with hidden heating in purple
 - **Heating time** for today, this week and this month, kept across restarts
 - **Consumption per room** and for the whole home: weighted by valve opening and radiator size, compared with last week and last month, also weather adjusted
 - **Heating costs** from your price per kWh, calibrated with the readings of your heat meter
@@ -116,6 +119,21 @@ Every room is a tile with a colored edge: red for a warning, purple for heating 
   <a href="docs/images/card-modern-dark.png"><img src="docs/images/card-modern-dark.png" alt="Modern design, dark theme" width="240"></a>
 </p>
 
+### Sorting and meter readings
+
+Tap the sorting button on the card to order the radiators **by room** or **by hand**: choose *My order*, drag the handles with mouse or finger (or use the arrow keys) and tap **Done**. The order is kept by the integration, so phone and computer show the same. **Meter readings** opens all meters on one page, with photos and one Save button.
+
+<p align="center">
+  <a href="docs/images/card-sort-light.png"><img src="docs/images/card-sort-light.png" alt="Moving radiators, light theme" width="360"></a>
+  <a href="docs/images/card-sort-dark.png"><img src="docs/images/card-sort-dark.png" alt="Moving radiators, dark theme" width="360"></a>
+</p>
+<p align="center">
+  <a href="docs/images/card-meters-light.png"><img src="docs/images/card-meters-light.png" alt="Meter readings, light theme" width="360"></a>
+  <a href="docs/images/card-meters-dark.png"><img src="docs/images/card-meters-dark.png" alt="Meter readings, dark theme" width="360"></a>
+</p>
+
+<sub>The screenshots show invented sample data.</sub>
+
 ## Card options
 
 | Option | Default | Meaning |
@@ -124,9 +142,9 @@ Every room is a tile with a colored edge: red for a warning, purple for heating 
 | `design` | `auto` | `auto` (as in the settings), `classic` or `modern` |
 | `show_usage` | `true` | Show the tabs **Consumption**, **Water** and **Year** |
 | `view` | `now` | Tab the card starts with: `now`, `usage`, `water` or `year` |
-| `show_timeline` | `true` | Show the timeline under each room |
+| `show_timeline` | `true` | History of the valve in the details of a room |
 | `hours` | `24` | Length of the timeline in hours (6 to 72) |
-| `sort` | `default` | `default` (as set up), `valve` (most open first) or `name` |
+| `sort` | `default` | `default` (as chosen on the card), `room`, `manual` (your own order), `valve` (most open first) or `name` |
 | `entity` | found automatically | The *Heating rooms* sensor, only needed if the card does not find it |
 
 YAML examples are in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/docs/cards.md).

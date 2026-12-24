@@ -24,7 +24,7 @@ Heating time is counted per room for today, this week and this month, and how mu
 
 **What a kWh is.** This sum says how the heat splits between rooms and days, not how many kWh it really was: that depends on the temperature of the heating water. Two readings of your heat meter fix this. The kWh measured between them are shared over the rooms, and the factor found is used until the next reading. Before that a rough factor is used and the card marks the values with ≈.
 
-**Meter readings.** Type the reading into the card, or set `number.valve_watch_heat_meter_reading`. A reading lower than the last one is refused; **Delete last meter reading** takes back a typo. If Home Assistant can read your meter, choose its energy sensor under **Configure → Costs and weather** and Valve Watch takes over the reading once a day.
+**Meter readings.** Type the reading on the card after tapping **Meter readings**, or set `number.valve_watch_heat_meter_reading`. A reading lower than the last one is refused; **Delete last meter reading** takes back a typo. If Home Assistant can read your meter, choose its energy sensor under **Configure → Costs and weather** and Valve Watch takes over the reading once a day.
 
 **Comparisons.** The current week or month is compared with the same days of the one before, only finished days. *Weather adjusted* divides by the degree days (20 °C inside, days below 15 °C outside).
 
@@ -52,11 +52,11 @@ It uses the newest reading and the oldest one of the last 400 days, so it keeps 
 
 ## Meter readings log
 
-**All meter readings** under the meter fields lists every reading with date, time and source (typed, sensor or last bill). A deleted reading stays in the list, marked with the day it was deleted. **Save as file (CSV)** exports the list. Readings saved before version 0.4.0 are listed without a source; only heating readings existed then, and deleted ones are gone.
+**All meter readings** at the bottom of the **Meter readings** page lists every reading with date, time and source (typed, sensor or last bill). A deleted reading stays in the list, marked with the day it was deleted. **Save as file (CSV)** exports the list. Readings saved before version 0.4.0 are listed without a source; only heating readings existed then, and deleted ones are gone.
 
 ## Photos of the meters
 
-Tap the camera button next to a meter field before saving, or use **Add photo** in the list of readings. The file is stored as it is, in the folder `valve_watch_photos` of your Home Assistant configuration, so it is part of your backups. It is only shown after a login and is not reachable under `/local/`. A photo added on a later day is marked with that day. Up to five photos per reading, 15 MB each. Removing the integration keeps the folder.
+On the **Meter readings** page, tap the camera button next to a meter field before saving, or use **Add photo** in the list of readings. The file is stored as it is, in the folder `valve_watch_photos` of your Home Assistant configuration, so it is part of your backups. It is only shown after a login and is not reachable under `/local/`. A photo added on a later day is marked with that day. Up to five photos per reading, 15 MB each. Removing the integration keeps the folder.
 
 The log and the photos are your own record and are stored on your Home Assistant, so they do not prove anything by themselves. If it may come to a dispute, photograph the meter with its serial number and also send the photo to yourself or your landlord.
 

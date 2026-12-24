@@ -16,6 +16,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CURRENCY_EURO, PERCENTAGE, UnitOfEnergy, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import DEFAULT_CARD_DESIGN, DEFAULT_LANGUAGE, OPT_CARD_DESIGN, OPT_LANGUAGE
 from .coordinator import ValveWatchCoordinator
@@ -147,7 +148,7 @@ class HeatingRoomsSensor(HubEntity, SensorEntity):
     _attr_translation_key = "heating_rooms"
     _attr_icon = "mdi:radiator"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _unrecorded_attributes = frozenset({"rooms", "valve_watch", "card_design", "language", "features"})
+    _unrecorded_attributes = frozenset({"rooms", "valve_watch", "card_design", "language", "features", "view", "meters_due"})
 
     def __init__(self, coordinator: ValveWatchCoordinator) -> None:
         super().__init__(coordinator, "heating_rooms")
@@ -170,6 +171,8 @@ class HeatingRoomsSensor(HubEntity, SensorEntity):
                 for name, on in (("water", self.coordinator.water_enabled), ("year", self.coordinator.forecast_enabled))
                 if on
             ],
+            "view": self.coordinator.card_view,
+            "meters_due": [meter for meter, _ in self.coordinator.meters_to_read(dt_util.now())],
             "total_rooms": len(self.coordinator.rooms),
             "hidden_rooms": sum(1 for r in data.values() if r.hidden),
             "rooms": self.coordinator.overview(),

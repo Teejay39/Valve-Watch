@@ -13,7 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import STATE_ON, STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfEnergy, UnitOfTemperature, UnitOfVolume
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -33,6 +33,7 @@ from .const import (
     CONF_TYPE,
     CONF_WIDTH,
     CONF_WINDOW,
+    DEFAULT_CARD_SORT,
     DOMAIN,
     MAX_PHOTOS_PER_READING,
     OPT_ADVANCE,
@@ -152,6 +153,9 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         self.ledger = Ledger()
         self._usage_store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.usage")
         self._temperature_at: str | None = None
+        # How the card sorts the radiators. Kept here, so that every device shows the same.
+        self.card_view: dict[str, Any] = {"sort": DEFAULT_CARD_SORT, "order": []}
+        self._view_store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}.view")
         self.hub_device_id: str | None = None
         self.photo_dir = Path(hass.config.path(PHOTO_DIR))
 
@@ -163,6 +167,7 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         for room in self.rooms:
             self.trackers[room.key].restore(stored.get(room.key), now)
         self.ledger.restore(await self._usage_store.async_load())
+        self.card_view.update(await self._view_store.async_load() or {})
         await self.async_refresh()
 
         ids = sorted({e for room in self.rooms for e in room.entity_ids})
@@ -519,6 +524,29 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         return self.ledger.totals_for(period_dates(today, period), keys)["kwh"]
 
     # ------------------------------------------------------------------ helpers for entities
+    async def async_set_card_view(self, sort: str | None = None, order: list[str] | None = None) -> None:
+        """Keep the order of the radiators that was chosen in the card."""
+        view = dict(self.card_view)
+        if sort is not None:
+            view["sort"] = sort
+        if order is not None:
+            view["order"] = list(dict.fromkeys(order))
+        self.card_view = view
+        await self._view_store.async_save(view)
+        self.async_update_listeners()
+
+    def _area_name(self, entity_id: str) -> str | None:
+        """Area of the thermostat: its own, otherwise the one of its device."""
+        entry = er.async_get(self.hass).async_get(entity_id)
+        if entry is None:
+            return None
+        area_id = entry.area_id
+        if area_id is None and entry.device_id:
+            device = dr.async_get(self.hass).async_get(entry.device_id)
+            area_id = device.area_id if device else None
+        area = ar.async_get(self.hass).async_get_area(area_id) if area_id else None
+        return area.name if area else None
+
     def entity_id_for(self, platform: str, unique_id: str) -> str | None:
         """Look up the entity id of one of our own entities."""
         return er.async_get(self.hass).async_get_entity_id(platform, DOMAIN, unique_id)
@@ -536,6 +564,7 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
                     "key": room.key,
                     "name": room.name,
                     "climate": room.climate,
+                    "area": self._area_name(room.climate),
                     "valve_entity": self.entity_id_for("sensor", f"{entry_id}_{room.key}_valve"),
                     "hidden_entity": self.entity_id_for("binary_sensor", f"{entry_id}_{room.key}_hidden"),
                     "available": result.available,

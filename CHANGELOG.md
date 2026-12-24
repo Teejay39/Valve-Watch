@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- **Changed: a much tidier card.** Each radiator is one short line with temperature, target and valve opening. A second line only appears when it heats or something is wrong. The 24 hour history moved into the details: tap a radiator.
+- **New: sorting on the card.** By room (now the default, using the areas of Home Assistant), your own order by dragging with mouse or finger, as set up, by valve opening or by name. The order is the same on all devices.
+- **Changed: one place for all meter readings.** The new **Meter readings** button holds all meters, photos, one Save button and the list of all readings. It turns orange when a reading is due.
+- **Changed: Consumption, Water and Year show results first.** Hints and explanations open with a tap.
+
 ## 0.6.0
 
 - **New:** Meter reminder: a notification once a month and on 31 December that asks you to read the meters. Set it up under **Configure → Notifications**. It stays quiet if the readings were just entered.
