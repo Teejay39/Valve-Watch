@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import re
 import unicodedata
 from typing import Any
@@ -21,6 +22,7 @@ from homeassistant.helpers.selector import (
     NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TimeSelector,
 )
@@ -40,10 +42,12 @@ from .const import (
     CONF_WIDTH,
     CONF_WINDOW,
     DEFAULT_CARD_DESIGN,
+    DEFAULT_LANGUAGE,
     DEFAULT_OPTIONS,
     DEFAULT_REPORT_DAY,
     DEFAULT_REPORT_TIME,
     DOMAIN,
+    LANGUAGES,
     OPT_ADVANCE,
     OPT_ADVANCE_FROM,
     OPT_ADVANCE_NEW,
@@ -61,6 +65,7 @@ from .const import (
     OPT_BATTERY_LOW,
     OPT_CARD_DESIGN,
     OPT_FIXED,
+    OPT_LANGUAGE,
     OPT_METER,
     OPT_MIN_PCT,
     OPT_NO_RISE_DELTA,
@@ -81,6 +86,12 @@ from .usage import RADIATOR_TYPES
 # English and German names). Compared after removing accents.
 OPEN_HINTS = ("valve_opening_degree", "opening_degree", "ventiloffnungswinkel", "offnungswinkel")
 CLOSE_HINTS = ("valve_closing_degree", "closing_degree", "ventilschliesswinkel", "schliesswinkel")
+
+# Order of the settings menu
+MENU = ("general", "notifications", "rooms_select", "sizes", "warnings", "costs", "water", "forecast")
+
+# Notify actions that cannot take the weekly report or are no phone
+HIDDEN_NOTIFY = ("send_message", "persistent_notification")
 
 
 def _plain(text: str | None) -> str:
@@ -138,6 +149,23 @@ def default_room_name(hass: HomeAssistant, climate_id: str) -> str:
 def _number_box(high: float, unit: str) -> NumberSelector:
     return NumberSelector(
         NumberSelectorConfig(min=0, max=high, step=0.001, unit_of_measurement=unit, mode=NumberSelectorMode.BOX)
+    )
+
+
+def _general_schema(options: Mapping[str, Any]) -> vol.Schema:
+    """Language and design: the same fields during setup and under "General"."""
+
+    def select(key: str, values: tuple[str, ...], default: str) -> dict[Any, Any]:
+        selector = SelectSelector(
+            SelectSelectorConfig(options=list(values), translation_key=key, mode=SelectSelectorMode.DROPDOWN)
+        )
+        return {vol.Required(key, default=options.get(key, default)): selector}
+
+    return vol.Schema(
+        {
+            **select(OPT_LANGUAGE, LANGUAGES, DEFAULT_LANGUAGE),
+            **select(OPT_CARD_DESIGN, CARD_DESIGNS, DEFAULT_CARD_DESIGN),
+        }
     )
 
 
@@ -260,9 +288,12 @@ class ValveWatchConfigFlow(_RoomsFlowMixin, ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Start: only one instance makes sense."""
+        """Start with language and design. Only one instance makes sense."""
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
+        if user_input is None:
+            return self.async_show_form(step_id="user", data_schema=_general_schema({}))
+        self._general = user_input
         self._init_rooms()
         return await self.async_step_rooms_select()
 
@@ -270,7 +301,7 @@ class ValveWatchConfigFlow(_RoomsFlowMixin, ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(
             title="Valve Watch",
             data={},
-            options={**DEFAULT_OPTIONS, CONF_ROOMS: self._rooms},
+            options={**DEFAULT_OPTIONS, **self._general, CONF_ROOMS: self._rooms},
         )
 
     @staticmethod
@@ -281,27 +312,23 @@ class ValveWatchConfigFlow(_RoomsFlowMixin, ConfigFlow, domain=DOMAIN):
 
 
 class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
-    """Change rooms and warning limits later."""
+    """Menu with categories: General and Notifications first (as in all my integrations), then the rest."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Menu: rooms, warning limits or card design."""
+        """Show the menu. Every category stores only its own values."""
         self._options = dict(self.config_entry.options)
         self._init_rooms(self._options.get(CONF_ROOMS))
-        return self.async_show_menu(step_id="init", menu_options=["rooms_select", "sizes", "costs", "water", "forecast", "report", "warnings", "design"])
+        return self.async_show_menu(step_id="init", menu_options=list(MENU))
 
     async def _async_rooms_done(self) -> ConfigFlowResult:
         self._options = {**self.config_entry.options, CONF_ROOMS: self._rooms}
         return self.async_create_entry(data=self._options)
 
-    async def async_step_design(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Look of the dashboard card."""
+    async def async_step_general(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Language and look of the dashboard card."""
         if user_input is not None:
             return self.async_create_entry(data={**self.config_entry.options, **user_input})
-        current = self.config_entry.options.get(OPT_CARD_DESIGN, DEFAULT_CARD_DESIGN)
-        selector = SelectSelector(SelectSelectorConfig(options=list(CARD_DESIGNS), translation_key=OPT_CARD_DESIGN))
-        return self.async_show_form(
-            step_id="design", data_schema=vol.Schema({vol.Required(OPT_CARD_DESIGN, default=current): selector})
-        )
+        return self.async_show_form(step_id="general", data_schema=_general_schema(self.config_entry.options))
 
     async def async_step_warnings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Limits for heating detection and warnings."""
@@ -440,20 +467,22 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
             return self._save_optional(tuple(fields), user_input)
         return self._optional_form("forecast", fields)
 
-    async def async_step_report(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_notifications(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Weekly notification."""
         keys = (OPT_REPORT_TARGET, OPT_REPORT_DAY, OPT_REPORT_TIME)
         if user_input is not None:
             return self._save_optional(keys, user_input)
         options = self.config_entry.options
-        targets = sorted(f"notify.{name}" for name in self.hass.services.async_services_for_domain("notify"))
+        names = [n for n in self.hass.services.async_services_for_domain("notify") if n not in HIDDEN_NOTIFY]
+        names.sort(key=lambda n: (not n.startswith("mobile_app_"), n))  # phones first
+        targets = [f"notify.{name}" for name in names]
         return self.async_show_form(
-            step_id="report",
+            step_id="notifications",
             data_schema=vol.Schema(
                 {
                     vol.Optional(
                         OPT_REPORT_TARGET, description={"suggested_value": options.get(OPT_REPORT_TARGET)}
-                    ): SelectSelector(SelectSelectorConfig(options=targets, custom_value=True)),
+                    ): SelectSelector(SelectSelectorConfig(options=targets, custom_value=True, mode=SelectSelectorMode.DROPDOWN)),
                     vol.Required(OPT_REPORT_DAY, default=options.get(OPT_REPORT_DAY, DEFAULT_REPORT_DAY)): SelectSelector(
                         SelectSelectorConfig(options=list(WEEKDAYS), translation_key=OPT_REPORT_DAY)
                     ),

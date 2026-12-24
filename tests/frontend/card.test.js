@@ -45,6 +45,26 @@ const hass = (lang = "de", withRooms = rooms) => ({
 });
 
 (async () => {
+  // ---- language from the settings of the integration
+  {
+    const w = makeWindow();
+    const el = w.document.createElement("valve-watch-card");
+    el.setConfig({ type: "custom:valve-watch-card" });
+    w.document.body.appendChild(el);
+    const show = (setting, own) => {
+      const h = hass(own);
+      h.states["sensor.valve_watch_heating_rooms"].attributes.language = setting;
+      el.hass = h;
+      return el._lang();
+    };
+    ck("language: auto follows Home Assistant", show("auto", "de") === "de" && show("auto", "en") === "en");
+    const text = () => el.shadowRoot.textContent;
+    show("de", "en");
+    const german = text();
+    ck("language: the setting wins", el._lang() === "de" && show("en", "de") === "en");
+    ck("language: a change draws the card again", text() !== german);
+  }
+
   // ---- pure functions
   const w0 = makeWindow();
   const Card = w0.customElements.get("valve-watch-card");

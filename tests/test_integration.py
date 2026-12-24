@@ -225,6 +225,8 @@ async def test_default_room_name(hass: HomeAssistant):
 async def test_config_flow_creates_entry(hass: HomeAssistant):
     make_device(hass, None)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "user"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"language": "en", "card_design": "modern"})
     assert result["type"] is FlowResultType.FORM and result["step_id"] == "rooms_select"
 
     empty = await hass.config_entries.flow.async_configure(result["flow_id"], {"climates": []})
@@ -258,6 +260,7 @@ async def test_config_flow_creates_entry(hass: HomeAssistant):
     assert [r["name"] for r in rooms] == ["Büro", "Couch"]
     assert rooms[0]["battery_entity"] == "sensor.heizung_buro_battery"
     assert "window_entity" not in rooms[0]
+    assert result["options"]["language"] == "en" and result["options"]["card_design"] == "modern"
     assert result["options"]["window_minutes"] == DEFAULT_OPTIONS["window_minutes"]
 
 
@@ -323,19 +326,21 @@ async def test_card_is_served_and_loaded(hass: HomeAssistant):
     assert add_js.call_args.args[1] == "/api/valve_watch/card.js"
 
 
-async def test_options_flow_card_design(hass: HomeAssistant):
+async def test_options_flow_general(hass: HomeAssistant):
     set_room(hass, BUERO, "heizung_buro")
     entry = await setup_entry(hass)
     overview = eid(hass, "sensor", entry, "heating_rooms")
     assert hass.states.get(overview).attributes["card_design"] == "classic"      # default stays
+    assert hass.states.get(overview).attributes["language"] == "auto"
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "design"})
-    result = await hass.config_entries.options.async_configure(result["flow_id"], {"card_design": "modern"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "general"})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"language": "de", "card_design": "modern"})
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options["rooms"][0]["name"] == "Büro"          # rooms are kept
     assert hass.states.get(overview).attributes["card_design"] == "modern"
+    assert hass.states.get(overview).attributes["language"] == "de"
 
 
 async def test_water_and_year_are_off_until_set_up(hass: HomeAssistant):
