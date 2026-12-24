@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -13,7 +14,8 @@ from custom_components.valve_watch.const import DOMAIN
 
 from .test_integration import BUERO, COUCH, room, set_room
 
-MENU = ["general", "notifications", "rooms_select", "sizes", "warnings", "costs", "water", "forecast"]
+CATEGORIES = ["general", "notifications", "rooms_select", "sizes", "warnings", "costs", "water", "forecast"]
+MENU = [*CATEGORIES, "finish"]
 OPTIONS = {
     "language": "de",
     "card_design": "modern",
@@ -79,7 +81,7 @@ def shown(result) -> dict:
     return values
 
 
-@pytest.mark.parametrize("step", MENU)
+@pytest.mark.parametrize("step", CATEGORIES)
 async def test_saving_unchanged_keeps_every_setting(hass: HomeAssistant, entry, step: str):
     result = await open_step(hass, entry, step)
     for _ in range(4):  # rooms and sizes ask one room after the other
@@ -87,7 +89,7 @@ async def test_saving_unchanged_keeps_every_setting(hass: HomeAssistant, entry, 
             break
         assert not result["errors"]
         result = await hass.config_entries.options.async_configure(result["flow_id"], shown(result))
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["type"] is FlowResultType.MENU
     assert dict(entry.options) == OPTIONS
 
 
@@ -113,9 +115,46 @@ async def test_every_field_has_a_text(hass: HomeAssistant, entry, language: str)
     texts = json.loads(path.read_text(encoding="utf-8"))
     steps = texts["options"]["step"]
     assert list(steps["init"]["menu_options"]) == MENU
-    for step in MENU:
+    for step in CATEGORIES:
         result = await open_step(hass, entry, step)
         assert {str(k) for k in result["data_schema"].schema} == set(steps[result["step_id"]]["data"])
         assert steps[result["step_id"]]["title"] == steps["init"]["menu_options"][step]
     assert set(texts["config"]["step"]["user"]["data"]) == {"language", "card_design"}
     assert texts["config"]["create_entry"]["default"]
+
+
+async def test_several_categories_in_one_dialog(hass: HomeAssistant, entry):
+    """Back to the menu after every category, each one is stored although Valve Watch reloads meanwhile."""
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    configure = hass.config_entries.options.async_configure
+    flow_id = (await open_step(hass, entry, "general"))["flow_id"]
+    expected = dict(OPTIONS)
+
+    async def check(result):
+        assert result["type"] is FlowResultType.MENU and list(result["menu_options"]) == MENU
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        assert dict(entry.options) == expected  # also if the dialog is closed with the X now
+
+    expected.update(language="en", card_design="classic")
+    await check(await configure(flow_id, {"language": "en", "card_design": "classic"}))
+
+    # rooms: only the office is left, its size stays
+    await configure(flow_id, {"next_step_id": "rooms_select"})
+    result = await configure(flow_id, {"climates": [BUERO]})
+    expected["rooms"] = [OPTIONS["rooms"][0]]
+    await check(await configure(flow_id, shown(result)))
+
+    # the sizes start with the rooms just stored, twice in a row
+    for width in (120, 140):
+        result = await configure(flow_id, {"next_step_id": "sizes"})
+        assert result["description_placeholders"] == {"room": "Büro", "progress": "1/1"}
+        expected["rooms"] = [{**OPTIONS["rooms"][0], "width_cm": width}]
+        await check(await configure(flow_id, {**shown(result), "width_cm": width}))
+
+    result = await configure(flow_id, {"next_step_id": "finish"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert dict(entry.options) == expected
+    assert entry.state is ConfigEntryState.LOADED

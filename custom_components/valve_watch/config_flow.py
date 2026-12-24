@@ -88,7 +88,7 @@ OPEN_HINTS = ("valve_opening_degree", "opening_degree", "ventiloffnungswinkel", 
 CLOSE_HINTS = ("valve_closing_degree", "closing_degree", "ventilschliesswinkel", "schliesswinkel")
 
 # Order of the settings menu
-MENU = ("general", "notifications", "rooms_select", "sizes", "warnings", "costs", "water", "forecast")
+MENU = ("general", "notifications", "rooms_select", "sizes", "warnings", "costs", "water", "forecast", "finish")
 
 # Notify actions that cannot take the weekly report or are no phone
 HIDDEN_NOTIFY = ("send_message", "persistent_notification")
@@ -315,26 +315,33 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
     """Menu with categories: General and Notifications first (as in all my integrations), then the rest."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Show the menu. Every category stores only its own values."""
-        self._options = dict(self.config_entry.options)
-        self._init_rooms(self._options.get(CONF_ROOMS))
+        """Show the menu, also after every category. Starts the room steps over with the stored rooms."""
+        self._init_rooms(self.config_entry.options.get(CONF_ROOMS))
         return self.async_show_menu(step_id="init", menu_options=list(MENU))
 
+    async def _save(self, options: dict[str, Any]) -> ConfigFlowResult:
+        """Store right away and go back to the menu. The update listener reloads the integration."""
+        self.hass.config_entries.async_update_entry(self.config_entry, options=options)
+        return await self.async_step_init()
+
+    async def async_step_finish(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Close the dialog. Everything is stored already, also if it is closed with the X instead."""
+        return self.async_create_entry(data=dict(self.config_entry.options))
+
     async def _async_rooms_done(self) -> ConfigFlowResult:
-        self._options = {**self.config_entry.options, CONF_ROOMS: self._rooms}
-        return self.async_create_entry(data=self._options)
+        return await self._save({**self.config_entry.options, CONF_ROOMS: self._rooms})
 
     async def async_step_general(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Language and look of the dashboard card."""
         if user_input is not None:
-            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+            return await self._save({**self.config_entry.options, **user_input})
         return self.async_show_form(step_id="general", data_schema=_general_schema(self.config_entry.options))
 
     async def async_step_warnings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Limits for heating detection and warnings."""
         current = {**DEFAULT_OPTIONS, **self.config_entry.options}
         if user_input is not None:
-            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+            return await self._save({**self.config_entry.options, **user_input})
 
         def number(key: str, low: float, high: float, step: float, unit: str) -> Any:
             return vol.Required(key, default=current[key]), NumberSelector(
@@ -356,7 +363,7 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
     # ------------------------------------------------------------------ consumption and costs
     async def async_step_sizes(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Radiator size, one room after the other."""
-        self._size_rooms = [dict(r) for r in self._options.get(CONF_ROOMS, [])]
+        self._size_rooms = [dict(r) for r in self.config_entry.options.get(CONF_ROOMS, [])]
         self._size_index = 0
         return await self.async_step_size()
 
@@ -369,7 +376,7 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
                     room[key] = user_input[key]
             self._size_index += 1
             if self._size_index >= len(self._size_rooms):
-                return self.async_create_entry(data={**self.config_entry.options, CONF_ROOMS: self._size_rooms})
+                return await self._save({**self.config_entry.options, CONF_ROOMS: self._size_rooms})
             return await self.async_step_size()
         room = self._size_rooms[self._size_index]
 
@@ -398,17 +405,17 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
             },
         )
 
-    def _save_optional(self, keys: tuple[str, ...], user_input: dict[str, Any]) -> ConfigFlowResult:
+    async def _save_optional(self, keys: tuple[str, ...], user_input: dict[str, Any]) -> ConfigFlowResult:
         """Store a form in which an emptied field removes the option."""
         options = {k: v for k, v in self.config_entry.options.items() if k not in keys}
         options.update({k: v for k, v in user_input.items() if v not in (None, "", 0)})
-        return self.async_create_entry(data=options)
+        return await self._save(options)
 
     async def async_step_costs(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Price per kWh, fixed costs and outdoor temperature."""
         keys = (OPT_PRICE, OPT_FIXED, OPT_METER, OPT_OUTDOOR)
         if user_input is not None:
-            return self._save_optional(keys, user_input)
+            return await self._save_optional(keys, user_input)
 
         def field(key: str) -> Any:
             return vol.Optional(key, description={"suggested_value": self.config_entry.options.get(key)})
@@ -448,7 +455,7 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
             OPT_COLD_ENTITY: sensor,
         }
         if user_input is not None:
-            return self._save_optional(tuple(fields), user_input)
+            return await self._save_optional(tuple(fields), user_input)
         return self._optional_form("water", fields)
 
     async def async_step_forecast(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -464,14 +471,14 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
             OPT_BILL_COLD: _number_box(1_000_000, "m³"),
         }
         if user_input is not None:
-            return self._save_optional(tuple(fields), user_input)
+            return await self._save_optional(tuple(fields), user_input)
         return self._optional_form("forecast", fields)
 
     async def async_step_notifications(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Weekly notification."""
         keys = (OPT_REPORT_TARGET, OPT_REPORT_DAY, OPT_REPORT_TIME)
         if user_input is not None:
-            return self._save_optional(keys, user_input)
+            return await self._save_optional(keys, user_input)
         options = self.config_entry.options
         names = [n for n in self.hass.services.async_services_for_domain("notify") if n not in HIDDEN_NOTIFY]
         names.sort(key=lambda n: (not n.startswith("mobile_app_"), n))  # phones first

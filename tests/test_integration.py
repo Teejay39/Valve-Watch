@@ -280,7 +280,7 @@ async def test_options_flow_warning_limits(hass: HomeAssistant):
     assert result["step_id"] == "warnings"
     values = {**DEFAULT_OPTIONS, "battery_low": 35, "min_pct": 10}
     result = await hass.config_entries.options.async_configure(result["flow_id"], values)
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["type"] is FlowResultType.MENU
     await hass.async_block_till_done()
     assert entry.options["battery_low"] == 35
     assert entry.options["rooms"][0]["name"] == "Büro"          # rooms are kept
@@ -303,7 +303,7 @@ async def test_options_flow_change_rooms(hass: HomeAssistant):
         result["flow_id"],
         {"name": "Couch", "open_entity": "number.heizung_couch_ventiloffnungswinkel", "close_entity": "number.heizung_couch_ventilschliesswinkel"},
     )
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["type"] is FlowResultType.MENU
     await hass.async_block_till_done()
     assert [r["name"] for r in entry.options["rooms"]] == ["Büro neu", "Couch"]
     assert hass.states.get(eid(hass, "sensor", entry, "heating_rooms")).attributes["total_rooms"] == 2
@@ -337,7 +337,7 @@ async def test_options_flow_general(hass: HomeAssistant):
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "general"})
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"language": "de", "card_design": "modern"})
     await hass.async_block_till_done()
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["type"] is FlowResultType.MENU
     assert entry.options["rooms"][0]["name"] == "Büro"          # rooms are kept
     assert hass.states.get(overview).attributes["card_design"] == "modern"
     assert hass.states.get(overview).attributes["language"] == "de"
@@ -398,7 +398,7 @@ async def test_options_flow_water_and_forecast(hass: HomeAssistant):
         result = await hass.config_entries.options.async_init(entry.entry_id)
         result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": step})
         result = await hass.config_entries.options.async_configure(result["flow_id"], values)
-        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert result["type"] is FlowResultType.MENU
         await hass.async_block_till_done()
     assert entry.options["water"] is True and entry.options["advance_new_from"] == "2026-11-01"
     assert entry.options["rooms"][0]["name"] == "Büro"
