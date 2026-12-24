@@ -133,7 +133,7 @@ async def test_options_sizes_costs_report(hass: HomeAssistant):
     result = await open_step("sizes")
     assert result["step_id"] == "size"
     result = await flow.async_configure(result["flow_id"], {"width_cm": 100, "height_cm": 60, "radiator_type": "22"})
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["type"] is FlowResultType.MENU
     await hass.async_block_till_done()
     assert entry.runtime_data.rooms[0].watts == 1800
 

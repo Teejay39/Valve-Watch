@@ -49,6 +49,7 @@
     "step": {
       "init": {
         "title": "Valve Watch",
+        "description": "„OK“ speichert eine Kategorie sofort und bringt dich hierher zurück.",
         "menu_options": {
           "general": "Allgemein",
           "notifications": "Benachrichtigungen",
@@ -57,7 +58,8 @@
           "warnings": "Warnungen und Grenzwerte",
           "costs": "Kosten und Wetter",
           "water": "Wasser",
-          "forecast": "Jahresprognose"
+          "forecast": "Jahresprognose",
+          "finish": "Fertig"
         }
       },
       "general": {

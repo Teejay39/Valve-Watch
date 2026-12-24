@@ -130,7 +130,7 @@ YAML examples are in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/do
 
 ## Settings
 
-**Settings → Devices & services → Valve Watch → Configure** opens a menu. Each category is saved on its own.
+**Settings → Devices & services → Valve Watch → Configure** opens a menu. **OK** saves a category and brings you back to the menu, **Done** closes it.
 
 ### General
 
