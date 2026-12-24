@@ -96,16 +96,12 @@ const hass = (lang = "de", withRooms = rooms) => ({
   ck("chip: 1 unbemerkt", text.includes("1 unbemerkt"));
   ck("chip: 1 Warnung", text.includes("1 Warnung"));
   ck("3 rooms", qa(".room").length === 3);
-  ck("hidden label", text.includes("Heizt trotz Leerlauf") && text.includes("Ventil 15 % offen"));
+  ck("hidden label", text.includes("Heizt trotz Leerlauf") && qa(".pct")[0].textContent.startsWith("15 %"));
   ck("hidden room bar violet class", qa(".room")[0].querySelector(".bar").classList.contains("hidden"));
   ck("flur bar width 40%", qa(".room")[1].querySelector(".bar i").style.width === "40%");
-  ck("temps formatted de", qa(".temps")[0].textContent.includes("19,5 → 21 °C"));
+  ck("temps formatted de", qa(".temps")[0].textContent.includes("19,5°Soll 21°"));
   ck("warn mark only kueche", qa(".warnmark").length === 1);
-  ck("strips rendered (history)", qa(".strip").length >= 2 && qa(".strip b").length === 48 * qa(".strip").length);
-  ck("hidden bars violet in buro", qa(".room")[0].querySelectorAll(".strip b.hid").length > 0);
-  ck("flur has heat bars, no hidden", qa(".room")[1].querySelectorAll(".strip b.heat").length > 0 && qa(".room")[1].querySelectorAll(".strip b.hid").length === 0);
-  ck("kueche no history -> no strip", qa(".room")[2].querySelector(".strip") === null);
-  ck("tooltip data present", qa(".strip b")[0].dataset.tip.includes("–"));
+  ck("no history strip in the list", qa(".strip").length === 0);
 
   // expand
   qa(".head")[0].click();
@@ -118,6 +114,12 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const dk = qa(".room")[2].querySelector(".detail").textContent;
   ck("warning text + since", dk.includes("Batterie fast leer") && dk.includes("seit 1 h 35 min"));
   ck("battery row", dk.includes("12 %"));
+  qa(".head")[1].click();
+  ck("strips in the details", qa(".strip").length === 2 && qa(".strip b").length === 96);
+  ck("hidden bars violet in buro", qa(".room")[0].querySelectorAll(".strip b.hid").length > 0);
+  ck("flur has heat bars, no hidden", qa(".room")[1].querySelectorAll(".strip b.heat").length > 0 && qa(".room")[1].querySelectorAll(".strip b.hid").length === 0);
+  ck("kueche no history -> no strip", qa(".room")[2].querySelector(".strip") === null);
+  ck("tooltip data present", qa(".strip b")[0].dataset.tip.includes("–"));
 
   // sort by valve
   card.setConfig({ type: "x", sort: "valve" });
@@ -168,7 +170,7 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const m = make({ design: "modern" }, "classic");
   ck("card can force modern", m.querySelectorAll(".vc .room").length === 3);
   ck("tile colors", [...m.querySelectorAll(".vc .room")].map((e) => e.classList[1]).join() === "hidden,heat,warn");
-  ck("status pill", m.querySelector(".pill").textContent === "1 Warnung");
+  ck("summary under the title", m.querySelector(".meta").textContent === "2 von 3 heizen · 1 unbemerkt · 1 Warnung");
   ck("modern sorted by name", [...make({ design: "modern", sort: "name" }).querySelectorAll(".name")].map((e) => e.textContent.trim()).join() === "Büro,Flur,Küche");
   m.querySelector(".head").click();
   ck("modern details open", m.querySelector(".room").classList.contains("open"));
@@ -279,6 +281,7 @@ const hass = (lang = "de", withRooms = rooms) => ({
   hc.hass = live;
   await wait(20);
   const strip = () => !!hc.shadowRoot.querySelector(".strip");
+  hc.shadowRoot.querySelector(".head").click(); // the history is in the details
   ck("history loaded", calls === 1 && strip());
   broken = true;
   ready.forEach((f) => f());
@@ -323,12 +326,17 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const uq = (s) => uc.shadowRoot.querySelector(s);
   const ut = () => uc.shadowRoot.textContent;
   ck("usage: week with estimate mark", uq(".u-big").textContent.includes("≈ 40 kWh") && uq(".u-big").textContent.includes("4,80"));
-  ck("usage: comparison", uq(".u-compare").textContent.includes("−12 % zur Vorwoche") && uq(".u-compare").textContent.includes("+3 %"));
-  ck("usage: room names escaped, shares", !uq(".u b b") && ut().includes("Büro<b>") && ut().includes("75 %"));
-  ck("usage: tip, size hint, last reading", ut().includes("70 % der Heizzeit unbemerkt") && ut().includes("Heizkörpergrößen") && ut().includes("Zuletzt 5.000 kWh"));
+  ck("usage: comparison", uq(".u-compare").textContent.includes("−12 % zur Vorwoche") && !ut().includes("+3 %"));
+  ck("usage: room names escaped", !uq(".u b b") && ut().includes("Büro<b>") && ut().includes("30 kWh · 3,60"));
+  ck("usage: hints closed", !ut().includes("Heizzeit unbemerkt") && ut().includes("2 Tipps") && !uq("input"));
+  uq('[data-fold="tips"]').click();
+  uq('[data-fold="usage"]').click();
+  ck("usage: hints and more open", ut().includes("70 % der Heizzeit unbemerkt") && ut().includes("Heizkörpergrößen") && ut().includes("+3 %"));
   ck("usage: two chart bars", uc.shadowRoot.querySelectorAll(".u-chart b").length === 2);
   uq('[data-period="month"]').click();
   ck("usage: month shows fixed costs", ut().includes("Grundkosten") && ut().includes("20,00"));
+  uq(".u-meters").click(); await wait(10);
+  ck("meters: one page with the last reading", ut().includes("Zuletzt 5.000 kWh") && uc.shadowRoot.querySelectorAll(".u-meter").length === 1);
   const type = (v) => { const i = uq(".u-meter input"); i.value = v; i.dispatchEvent(new uw.Event("input")); };
   type("4.000");
   uq(".u-meter input").focus();
@@ -338,10 +346,11 @@ const hass = (lang = "de", withRooms = rooms) => ({
   ck("usage: lower reading refused", services.length === 0 && ut().includes("Kleiner als der letzte Stand"));
   type("5.012,5 kWh"); uq(".u-save").click(); await wait(10);
   ck("usage: reading saved", services.length === 1 && services[0][2].entity_id === "number.meter" && services[0][2].value === 5012.5);
+  uq(".u-close").click();
   uq('[data-view="now"]').click();
   ck("usage: back to the rooms", uc.shadowRoot.querySelectorAll(".room").length === 3 && !uq(".u"));
   uc.setConfig({ show_usage: false, view: "usage" });
-  ck("usage: tab can be hidden", !uq(".tabs") && !uq(".u"));
+  ck("usage: tab can be hidden", !uq(".tabs") && !uq(".u") && !uq(".u-meters"));
   const Parse = uw.customElements.get("valve-watch-card").parseReading;
   ck("readings in both notations", Parse("12.345,5") === 12345.5 && Parse("12,345.5") === 12345.5 && Parse("54321") === 54321 && Parse("abc") === null);
 
@@ -363,14 +372,18 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const wq = (s) => wc.shadowRoot.querySelector(s);
   const wt = () => wc.shadowRoot.textContent;
   ck("water: four tabs", wc.shadowRoot.querySelectorAll(".tabs button").length === 4);
-  ck("water: total of both meters", wq(".u-big").textContent.includes("30 m³") && wq(".u-big").textContent.includes("420,00"));
+  ck("water: one box per meter", wc.shadowRoot.querySelectorAll(".u-big").length === 2 && wq(".u-big").textContent.includes("10 m³") && wq(".u-big").textContent.includes("220,00"));
+  wq('[data-fold="water"]').click();
   ck("water: per meter and fixed costs", wt().includes("Warmwasser") && wt().includes("Kaltwasser") && wt().includes("50 Liter am Tag") && wt().includes("120,00"));
+  wq(".u-meters").click(); await wait(10);
+  ck("meters: all three on one page, one button", wc.shadowRoot.querySelectorAll(".u-meter").length === 3 && wc.shadowRoot.querySelectorAll(".u-save").length === 1);
   const cold = () => wq('[data-meter="cold"]');
   cold().querySelector("input").value = "71,5 m³";
   cold().querySelector("input").dispatchEvent(new uw.Event("input"));
   const sent = services.length;
-  cold().querySelector(".u-save").click(); await wait(10);
+  wq(".u-save").click(); await wait(10);
   ck("water: cold reading saved", services.length === sent + 1 && services[sent][2].entity_id === "number.water" && services[sent][2].value === 71.5);
+  wq(".u-close").click();
   wq('[data-view="year"]').click(); await wait(10);
   ck("year: no balance while a part is missing", !wq(".u-big") && wt().includes("Noch nicht berechenbar: Kaltwasser"));
   Object.assign(yusage.year, { parts: { ...yusage.year.parts, cold: { cost: 400, from: "2025-12-31", to: "2026-07-01" } }, missing: [], total: 3240, balance: 840, monthly_needed: 270 });
@@ -391,6 +404,7 @@ const hass = (lang = "de", withRooms = rooms) => ({
   ];
   lw.hass = { ...uhass, callWS: async (m) => (m.type === "valve_watch/usage" ? usage : m.type === "valve_watch/readings" ? { readings: rows } : {}) };
   await wait(30);
+  lw.shadowRoot.querySelector(".u-meters").click(); await wait(10);
   lw.shadowRoot.querySelector(".u-log-toggle").click(); await wait(10);
   const lt = lw.shadowRoot.querySelector(".u-log").textContent;
   ck("log: both readings with time, deleted marked", lt.includes("30,5 m³") && lt.includes("1.000 kWh") && lt.includes("gelöscht am") && lt.includes("Abrechnung"));
@@ -414,6 +428,7 @@ const hass = (lang = "de", withRooms = rooms) => ({
   pw.hass = phass;
   await wait(30);
   const pq = (s) => pw.shadowRoot.querySelector(s);
+  pq(".u-meters").click(); await wait(10);
   const file = new uw.File(["x"], "zaehler.jpg", { type: "image/jpeg" });
   const choose = () => { Object.defineProperty(pw._picker, "files", { value: [file], configurable: true }); pw._picker.onchange(); };
   pq(".u-photo").click();
@@ -442,6 +457,63 @@ const hass = (lang = "de", withRooms = rooms) => ({
   ck("photo: shown through the login", posted[3][0] === "/api/valve_watch/photos/2026-07-01_100000_heat_ab.jpg" && pq(".u-view img").src === "blob:photo");
   pq(".u-photo-close").click();
   ck("photo: closes", !pq(".u-view"));
+
+  // ---- sorting
+  const sw = makeWindow();
+  const list = [
+    room({ key: "kueche", name: "Küche", area: "Küche" }),
+    room({ key: "couch", name: "Couch", area: "Wohnzimmer" }),
+    room({ key: "flur", name: "Flur", area: null }),
+    room({ key: "buro", name: "Büro", area: "Buero" }),
+    room({ key: "wohn", name: "Wohnzimmer", area: "Wohnzimmer" }),
+  ];
+  const sent2 = [];
+  let fail = false;
+  const shass = (view) => {
+    const h = hass("de", list);
+    h.states["sensor.valve_watch_heating_rooms"].attributes.view = view;
+    h.states["sensor.valve_watch_heating_rooms"].attributes.meters_due = ["heat"];
+    h.callWS = async (m) => { if (m.type !== "valve_watch/set_view") return {}; if (fail) throw new Error("down"); sent2.push(m); return null; };
+    return h;
+  };
+  const sc = sw.document.createElement("valve-watch-card");
+  sw.document.body.appendChild(sc);
+  sc.setConfig({ show_timeline: false });
+  sc.hass = shass({ sort: "room", order: [] });
+  const sq = (s) => sc.shadowRoot.querySelector(s);
+  const names = () => [...sc.shadowRoot.querySelectorAll(".name")].map((e) => e.textContent.trim()).join();
+  ck("by room: areas in order, without area last", names() === "Büro,Küche,Couch,Wohnzimmer,Flur");
+  ck("by room: one box per area, named if it holds more", sc.shadowRoot.querySelectorAll(".g").length === 4 && sc.shadowRoot.querySelectorAll(".gh").length === 1 && sq(".gh").textContent === "Wohnzimmer");
+  ck("meters button marks a due reading", sq(".u-meters").classList.contains("due"));
+  sq(".u-sortmenu").click();
+  ck("five ways to sort", sc.shadowRoot.querySelectorAll(".u-sort").length === 5);
+  sq('[data-sort="manual"]').click(); await wait(10);
+  ck("own order: starts with what is shown, with handles", sent2[0].sort === "manual" && sent2[0].order.join() === "buro,kueche,couch,wohn,flur" && sc.shadowRoot.querySelectorAll(".handle").length === 5 && !sq(".tabs"));
+  const key = (k) => sq(`.room[data-key="kueche"] .handle`).dispatchEvent(new sw.KeyboardEvent("keydown", { key: k, bubbles: true }));
+  key("ArrowUp"); await wait(10);
+  ck("own order: arrow key moves", names() === "Küche,Büro,Couch,Wohnzimmer,Flur" && sent2[1].order[0] === "kueche");
+  // drag: the boxes are 50 px high here
+  const place = () => sc.shadowRoot.querySelectorAll(".g").forEach((g) => (g.getBoundingClientRect = () => ({ top: [...g.parentNode.children].indexOf(g) * 50, height: 50 })));
+  place();
+  const pointer = (target, type, y) => { const e = new sw.MouseEvent(type, { bubbles: true, cancelable: true, clientY: y }); e.pointerId = 1; target.dispatchEvent(e); };
+  pointer(sq('.room[data-key="flur"] .handle'), "pointerdown", 225);
+  pointer(sw, "pointermove", 10);
+  sc.hass = shass({ sort: "manual", order: ["buro"] });
+  ck("own order: an update does not disturb dragging", names().startsWith("Flur,"));
+  sc.hass = shass({ sort: "manual", order: sent2[1].order });
+  pointer(sw, "pointerup", 10); await wait(10);
+  ck("own order: drag to the top", names() === "Flur,Küche,Büro,Couch,Wohnzimmer" && sent2[2].order.join() === "flur,kueche,buro,couch,wohn");
+  sq(".u-done").click();
+  ck("own order: done", !sq(".handle") && !!sq(".u-reorder"));
+  sc.hass = shass({ sort: "manual", order: sent2[2].order }); // Home Assistant reports it back
+  sc.hass = shass({ sort: "manual", order: ["wohn", "flur"] });
+  ck("own order from another device, new radiators at the end", names() === "Wohnzimmer,Flur,Küche,Couch,Büro");
+  fail = true;
+  sq(".u-sortmenu").click();
+  sq('[data-sort="name"]').click(); await wait(10);
+  ck("sorting not saved -> old order and a note", names().startsWith("Wohnzimmer") && sc.shadowRoot.textContent.includes("nicht gespeichert"));
+  sc.setConfig({ sort: "name", show_timeline: false });
+  ck("sorting from the card options wins, no button", names().startsWith("Büro") && !sq(".u-sortmenu"));
 
   console.log(fails ? `\n${fails} FEHLER` : "\nALLE OK");
   process.exit(fails ? 1 : 0);

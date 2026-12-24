@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "valve_watch"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 
 # Config / options keys
 CONF_ROOMS = "rooms"
@@ -84,6 +84,10 @@ DEFAULT_LANGUAGE = "auto"
 OPT_CARD_DESIGN = "card_design"
 CARD_DESIGNS = ("classic", "modern")  # look of the dashboard card
 DEFAULT_CARD_DESIGN = "classic"
+
+# Order of the radiators in the card: by area, dragged by hand, as set up, most open first, by name
+CARD_SORTS = ("room", "manual", "setup", "valve", "name")
+DEFAULT_CARD_SORT = "room"
 
 DEFAULT_OPTIONS: dict[str, float] = {
     OPT_MIN_PCT: 1,

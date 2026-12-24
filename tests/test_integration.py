@@ -8,7 +8,7 @@ from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
@@ -424,3 +424,37 @@ async def test_reading_log_over_websocket(hass: HomeAssistant, hass_ws_client):
     await client.send_json_auto_id({"type": f"{DOMAIN}/readings"})
     rows = (await client.receive_json())["result"]["readings"]
     assert [(r["value"], r["source"]) for r in rows] == [(2000, "manual"), (1000, "bill")]
+
+
+async def test_card_view_is_kept_for_all_devices(hass: HomeAssistant, hass_ws_client):
+    """The order chosen in the card comes with the areas, over the websocket, and survives a reload."""
+    hass.data.setdefault(DATA_EXTRA_MODULE_URL, set())
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "websocket_api", {})
+    area = ar.async_get(hass).async_create("Büro")
+    thermostat = er.async_get(hass).async_get_or_create("climate", "test", "buero", suggested_object_id="heizung_buro_thermostat")
+    er.async_get(hass).async_update_entity(thermostat.entity_id, area_id=area.id)
+    set_room(hass, BUERO, "heizung_buro")
+    entry = await setup_entry(hass)
+    overview = eid(hass, "sensor", entry, "heating_rooms")
+    attributes = hass.states.get(overview).attributes
+    assert attributes["rooms"][0]["area"] == "Büro"
+    assert attributes["view"] == {"sort": "room", "order": []}
+    assert attributes["meters_due"] == ["heat"]
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/set_view", "sort": "manual", "order": ["b", "a", "b"]})
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert hass.states.get(overview).attributes["view"] == {"sort": "manual", "order": ["b", "a"]}
+    await client.send_json_auto_id({"type": f"{DOMAIN}/set_view", "sort": "colour"})
+    assert not (await client.receive_json())["success"]
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(overview).attributes["view"] == {"sort": "manual", "order": ["b", "a"]}
+
+    number = eid(hass, "number", entry, "meter_reading")
+    await hass.services.async_call("number", "set_value", {"entity_id": number, "value": 2000}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(overview).attributes["meters_due"] == []
