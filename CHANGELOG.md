@@ -1,11 +1,24 @@
 # Changelog
 
-## 0.5.0
+## 0.6.0
 
-- **New:** Meter reminder: a notification once a month and on 31 December that asks you to read the meters. Set it up under **Configure → Meter reminder**. It stays quiet if the readings were just entered.
+- **New:** Meter reminder: a notification once a month and on 31 December that asks you to read the meters. Set it up under **Configure → Notifications**. It stays quiet if the readings were just entered.
 - **New:** Photos of the meters: the camera button next to a meter field saves a photo with the reading, and **All meter readings** lets you add one later and look at it. Photos are kept unchanged on your Home Assistant and need a login.
 - **New:** New prices from a date: enter the prices of your next bill under **Configure → New prices from a date**. Older days keep their old price.
 - **Fixed:** Home Assistant no longer writes warnings that Valve Watch uses functions which stop working in 2027.
+
+## 0.5.1
+
+- **New: back to the menu.** After **OK** in a category you return to the settings menu and can open the next one, without opening the dialog again. Every category is saved right away. **Done** closes the dialog.
+
+## 0.5.0
+
+- **Changed: new settings menu, the same in all my integrations.** Task Board, Garage, Valve Watch and Lebensretter now share one structure. If you know one, you know them all. You find it under **Settings → Devices & services → Valve Watch → Configure**.
+- **Changed:** The menu always starts with **General** and **Notifications**. After that come the categories only Valve Watch has: **Rooms**, **Radiator sizes**, **Warnings and limits**, **Costs and weather**, **Water**, **Yearly forecast**. Each category is saved on its own.
+- **Changed:** Setting up the integration follows the same pattern everywhere: it only asks for what is needed, everything else can be changed later. All your existing settings are kept.
+- **Changed:** The card design moved to **General**, the weekly report to **Notifications**.
+- **New:** Choose the language of the card and the weekly report: automatic (same as Home Assistant, as before), Deutsch or English.
+- **New:** Language and card design can be chosen right when you add Valve Watch. Both are preset, so you can simply continue.
 
 ## 0.4.0
 

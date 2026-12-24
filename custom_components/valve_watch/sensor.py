@@ -17,7 +17,7 @@ from homeassistant.const import CURRENCY_EURO, PERCENTAGE, UnitOfEnergy, UnitOfT
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DEFAULT_CARD_DESIGN, OPT_CARD_DESIGN
+from .const import DEFAULT_CARD_DESIGN, DEFAULT_LANGUAGE, OPT_CARD_DESIGN, OPT_LANGUAGE
 from .coordinator import ValveWatchCoordinator
 from .engine import RoomResult
 from .entity import HubEntity, RoomEntity
@@ -147,7 +147,7 @@ class HeatingRoomsSensor(HubEntity, SensorEntity):
     _attr_translation_key = "heating_rooms"
     _attr_icon = "mdi:radiator"
     _attr_state_class = SensorStateClass.MEASUREMENT
-    _unrecorded_attributes = frozenset({"rooms", "valve_watch", "card_design", "features"})
+    _unrecorded_attributes = frozenset({"rooms", "valve_watch", "card_design", "language", "features"})
 
     def __init__(self, coordinator: ValveWatchCoordinator) -> None:
         super().__init__(coordinator, "heating_rooms")
@@ -164,6 +164,7 @@ class HeatingRoomsSensor(HubEntity, SensorEntity):
         return {
             "valve_watch": True,
             "card_design": self.coordinator.config_entry.options.get(OPT_CARD_DESIGN, DEFAULT_CARD_DESIGN),
+            "language": self.coordinator.config_entry.options.get(OPT_LANGUAGE, DEFAULT_LANGUAGE),
             "features": [
                 name
                 for name, on in (("water", self.coordinator.water_enabled), ("year", self.coordinator.forecast_enabled))

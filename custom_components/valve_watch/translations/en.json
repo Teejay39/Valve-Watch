@@ -1,6 +1,14 @@
 {
   "config": {
     "step": {
+      "user": {
+        "title": "Valve Watch",
+        "description": "Language and look. You can change everything later under “Configure”.",
+        "data": {
+          "language": "Language of the card and notifications",
+          "card_design": "Card design"
+        }
+      },
       "rooms_select": {
         "title": "Choose radiators",
         "description": "Select all thermostats whose real valve opening should be monitored.",
@@ -32,27 +40,53 @@
     },
     "abort": {
       "single_instance_allowed": "Valve Watch is already set up."
+    },
+    "create_entry": {
+      "default": "Valve Watch is set up. Now add the “Valve Watch” card to your dashboard. You find everything else under “Configure”."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Valve Watch",
+        "description": "“OK” saves a category right away and brings you back here.",
         "menu_options": {
-          "rooms_select": "Change rooms",
+          "general": "General",
+          "notifications": "Notifications",
+          "rooms_select": "Rooms",
           "sizes": "Radiator sizes",
+          "warnings": "Warnings and limits",
           "costs": "Costs and weather",
           "prices": "New prices from a date",
           "water": "Water",
           "forecast": "Yearly forecast",
-          "reminder": "Meter reminder",
-          "report": "Weekly report",
-          "warnings": "Warnings and limits",
-          "design": "Card design"
+          "finish": "Done"
+        }
+      },
+      "general": {
+        "title": "General",
+        "data": {
+          "language": "Language of the card and notifications",
+          "card_design": "Card design"
+        },
+        "data_description": {
+          "card_design": "Classic is the list you know. Modern shows every room as a tile. A single card can override it in its editor."
+        }
+      },
+      "notifications": {
+        "title": "Notifications",
+        "description": "The weekly report arrives once a week with consumption, comparison and hints. The meter reminder arrives once a month and on 31 December, unless the readings were just entered. An empty target switches that one off.",
+        "data": {
+          "report_notify": "Send the weekly report to",
+          "report_day": "Report: weekday",
+          "report_time": "Report: time",
+          "reminder_notify": "Send the meter reminder to",
+          "reminder_day": "Reminder: day of the month",
+          "reminder_time": "Reminder: time"
         }
       },
       "rooms_select": {
-        "title": "Choose radiators",
+        "title": "Rooms",
         "description": "Select all thermostats whose real valve opening should be monitored.",
         "data": {
           "climates": "Thermostats"
@@ -75,6 +109,16 @@
           "battery_entity": "Used for the \"battery low\" warning."
         }
       },
+      "size": {
+        "title": "Radiator sizes",
+        "description": "**{room} ({progress})**\n\nSize of the radiator. Measure width, height and type, **or** enter the power from the data sheet. You may leave it empty, then 1000 W is assumed.",
+        "data": {
+          "width_cm": "Width",
+          "height_cm": "Height",
+          "radiator_type": "Type",
+          "power_w": "Power (replaces the size)"
+        }
+      },
       "warnings": {
         "title": "Warnings and limits",
         "description": "When does a radiator count as heating and when should Valve Watch warn?",
@@ -85,26 +129,6 @@
           "no_rise_hours": "Heating without temperature rise: warn after",
           "no_rise_delta": "...if the rise is less than",
           "battery_low": "Battery low at"
-        }
-      },
-      "design": {
-        "title": "Card design",
-        "description": "The look of the Valve Watch card. A single card can override it in its editor.",
-        "data": {
-          "card_design": "Design"
-        },
-        "data_description": {
-          "card_design": "Classic is the list you know. Modern shows every room as a tile."
-        }
-      },
-      "size": {
-        "title": "{room} ({progress})",
-        "description": "Size of the radiator. Measure width, height and type, **or** enter the power from the data sheet. You may leave it empty, then 1000 W is assumed.",
-        "data": {
-          "width_cm": "Width",
-          "height_cm": "Height",
-          "radiator_type": "Type",
-          "power_w": "Power (replaces the size)"
         }
       },
       "costs": {
@@ -119,15 +143,6 @@
         "data_description": {
           "outdoor_entity": "Sensor or weather entity, for the weather adjusted comparison.",
           "meter_entity": "If your meter is read automatically: Valve Watch takes over the reading once a day."
-        }
-      },
-      "report": {
-        "title": "Weekly report",
-        "description": "One notification per week with consumption, comparison and hints. Without a target nothing is sent.",
-        "data": {
-          "report_notify": "Send to (notify action)",
-          "report_day": "Weekday",
-          "report_time": "Time"
         }
       },
       "water": {
@@ -175,21 +190,13 @@
           "warming_price": "Heating the warm water per m³",
           "water_fixed_per_year": "Fixed water costs per year"
         }
-      },
-      "reminder": {
-        "title": "Meter reminder",
-        "description": "A notification to read the meters, once a month and on 31 December. Without a target nothing is sent. If the readings were just entered, there is no reminder.",
-        "data": {
-          "reminder_notify": "Send to (notify action)",
-          "reminder_day": "Day of the month",
-          "reminder_time": "Time"
-        }
       }
     },
     "error": {
       "no_rooms": "Please select at least one thermostat.",
       "same_entity": "Opening and closing degree must be different entities.",
-      "no_prices": "Please enter at least one price."
+      "no_prices": "Please enter at least one price.",
+      "no_date": "Please enter the day the prices apply from."
     }
   },
   "entity": {
@@ -266,6 +273,13 @@
     }
   },
   "selector": {
+    "language": {
+      "options": {
+        "auto": "Automatic (same as Home Assistant)",
+        "de": "Deutsch",
+        "en": "English"
+      }
+    },
     "card_design": {
       "options": {
         "classic": "Classic",

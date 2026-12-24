@@ -62,7 +62,7 @@ The log and the photos are your own record and are stored on your Home Assistant
 
 ## Meter reminder
 
-**Configure → Meter reminder** sends a notification on the chosen day of the month (1 to 28) and on 31 December. It names the meters that need a reading: heat, and with water switched on also warm and cold water. A meter with a reading from the last three days is left out, on 31 December only a reading of that day counts.
+**Configure → Notifications** can send a notification on the chosen day of the month (1 to 28) and on 31 December. It names the meters that need a reading: heat, and with water switched on also warm and cold water. A meter with a reading from the last three days is left out, on 31 December only a reading of that day counts.
 
 ## New prices
 

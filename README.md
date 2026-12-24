@@ -49,9 +49,10 @@ The card is available in **English and German**.
 ## Setup
 
 1. **Settings → Devices & services → Add integration → Valve Watch**
-2. Select your thermostats. For each room check the detected *opening degree* and *closing degree* entities.
+2. Choose language and card design. Both are preset.
+3. Select your thermostats. For each room check the detected *opening degree* and *closing degree* entities.
    A window contact and a battery sensor are optional.
-3. Edit your dashboard → **Add card → Valve Watch**
+4. Edit your dashboard → **Add card → Valve Watch**
 
 The card loads itself, you do not have to add a dashboard resource. Valve Watch keeps one small entry (a `data:` address) under **Settings → Dashboards → ⋮ → Resources**, so that the card also appears on a dashboard opened while Home Assistant is still starting. Leave it there; deleting the integration removes it. After an update, open dashboards reload by themselves.
 
@@ -95,7 +96,7 @@ The readings of your last bill let the forecast start right away. Details are in
 
 ## Design
 
-Click an image to see it large. Choose the design under **Configure → Card design**, or for a single card with `design:` in the card editor. All screenshots show invented sample data.
+Click an image to see it large. Choose the design under **Configure → General**, or for a single card with `design:` in the card editor. All screenshots show invented sample data.
 
 ### Classic
 
@@ -132,25 +133,79 @@ YAML examples are in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/do
 
 ## Settings
 
-**Settings → Devices & services → Valve Watch → Configure**
+**Settings → Devices & services → Valve Watch → Configure** opens a menu. **OK** saves a category and brings you back to the menu, **Done** closes it.
+
+### General
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| Change rooms | | Pick other thermostats or change the entities of a room |
-| Radiator sizes | 1000 W each | Width, height and type, or the power in W |
-| Costs and weather | empty | Price per kWh, fixed costs per year, heat meter sensor, outdoor temperature |
-| Water | off | Prices per m³, fixed costs, water meter sensors |
-| New prices from a date | empty | Prices that apply from a certain day, for example from your next bill |
-| Yearly forecast | off | Advance payments, other costs, readings from the last bill |
-| Meter reminder | off | Notify action, day of the month and time |
-| Weekly report | off | Notify action, weekday and time |
+| Language | Automatic | Card and weekly report: automatic (same as Home Assistant), Deutsch or English |
 | Card design | Classic | **Classic** or **Modern**, see [Design](#design) |
+
+### Notifications
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Send the weekly report to | none | Pick your phone from the list, or type your own notify action. Empty = no report |
+| Weekday | Sunday | Day the report is sent |
+| Time | 18:00 | Time the report is sent |
+| Send the meter reminder to | none | Notify action for the reminder to read the meters. Empty = no reminder |
+| Day of the month | 1 | 1 to 28. The reminder also comes on 31 December |
+| Time | 18:00 | Time the reminder is sent |
+
+### Rooms
+
+Pick other thermostats or change the entities of a room.
+
+### Radiator sizes
+
+One room after the other: width, height and type, or the power in W. Without a size, 1000 W is assumed.
+
+### Warnings and limits
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
 | Valve opening that counts as heating | 1 % | Below this a room is not counted as heating |
 | Window open and valve open: warn after | 5 min | |
 | Target reached but valve still open: warn after | 20 min | |
 | Heating without temperature rise: warn after | 3 h | |
 | … if the rise is less than | 0.3 °C | |
 | Battery low at | 20 % | |
+
+### Costs and weather
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Price per kWh | empty | The usage part on your heating bill |
+| Fixed costs per year | empty | |
+| Outdoor temperature | none | Sensor or weather entity, for the weather adjusted comparison |
+| Heat meter | none | Energy sensor, if your meter is read automatically |
+
+### New prices from a date
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Valid from | empty | First day of the new prices |
+| Price per kWh, fixed costs, water prices | empty | Only what changes. Without any price the entry for that day is removed |
+
+### Water
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Show water | off | Adds the **Water** tab |
+| Price per m³ of water | empty | Including waste water |
+| Heating the warm water, per m³ | empty | Added to the water price for warm water |
+| Fixed water costs per year | empty | |
+| Warm and cold water meter | none | Sensors, if the meters are read automatically |
+
+### Yearly forecast
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Advance payment per month | empty | Entering it adds the **Year** tab |
+| New advance payment and its start | empty | If the payment changes during the year |
+| Other costs per year | empty | Everything except heating and water |
+| Last bill | empty | Date and readings of the heat, warm and cold water meters |
 
 ## More
 

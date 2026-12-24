@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     DEFAULT_REMINDER_DAY,
     DEFAULT_REMINDER_TIME,
+    DEFAULT_LANGUAGE,
     DEFAULT_REPORT_DAY,
     DEFAULT_REPORT_TIME,
     DOMAIN,
@@ -31,6 +32,7 @@ from .const import (
     OPT_REMINDER_DAY,
     OPT_REMINDER_TARGET,
     OPT_REMINDER_TIME,
+    OPT_LANGUAGE,
     OPT_REPORT_DAY,
     OPT_REPORT_TARGET,
     OPT_REPORT_TIME,
@@ -106,6 +108,12 @@ def ws_readings(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     connection.send_result(msg["id"], {"readings": entries[0].runtime_data.reading_log()})
 
 
+def _language(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> str:
+    """Language of the notifications: as chosen in the settings, otherwise as in Home Assistant."""
+    language = entry.options.get(OPT_LANGUAGE, DEFAULT_LANGUAGE)
+    return hass.config.language if language == DEFAULT_LANGUAGE else language
+
+
 def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
     """Send the weekly report if a notify action is chosen."""
     target = entry.options.get(OPT_REPORT_TARGET)
@@ -117,7 +125,7 @@ def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
     async def send(now: datetime) -> None:
         if WEEKDAYS[now.weekday()] != day:
             return
-        title, message = build_report(entry.runtime_data.usage(), hass.config.language)
+        title, message = build_report(entry.runtime_data.usage(), _language(hass, entry))
         await _notify(hass, target, title, message, "Weekly report")
 
     entry.async_on_unload(async_track_time_change(hass, send, hour=at.hour, minute=at.minute, second=0))
@@ -145,7 +153,7 @@ def _schedule_reminder(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> Non
             return
         meters = entry.runtime_data.meters_to_read(now)
         if meters:
-            title, message = build_reminder(meters, year_end, hass.config.language)
+            title, message = build_reminder(meters, year_end, _language(hass, entry))
             await _notify(hass, target, title, message, "Meter reminder")
 
     entry.async_on_unload(async_track_time_change(hass, send, hour=at.hour, minute=at.minute, second=0))

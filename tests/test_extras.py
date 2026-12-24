@@ -80,7 +80,9 @@ async def test_options_flow_new_prices(hass: HomeAssistant):
         return result
 
     assert (await submit({"valid_from": "2027-01-01"}))["errors"] == {"base": "no_prices"}
-    assert (await submit({"valid_from": "2027-01-01", "price_ct": 12}))["type"] is FlowResultType.CREATE_ENTRY
+    assert (await submit({"price_ct": 12}))["errors"] == {"base": "no_date"}
+    assert (await submit({}))["type"] is FlowResultType.MENU and "price_changes" not in entry.options
+    assert (await submit({"valid_from": "2027-01-01", "price_ct": 12}))["type"] is FlowResultType.MENU
     await submit({"valid_from": "2027-01-01", "price_ct": 13, "fixed_per_year": 0})
     assert entry.options["price_changes"] == [{"valid_from": "2027-01-01", "price_ct": 13, "fixed_per_year": 0}]
     assert entry.options["price_ct"] == 10 and entry.options["rooms"][0]["name"] == "Büro"
@@ -118,6 +120,19 @@ async def test_reminder_once_a_month_and_on_new_years_eve(hass: HomeAssistant, f
         "number", "set_value", {"entity_id": eid(hass, "number", entry, "meter_reading"), "value": 4001}, blocking=True
     )
     assert await at("2027-01-01 18:00:00+00:00") == 2   # just read, nothing to ask for
+
+
+async def test_reminder_speaks_the_chosen_language(hass: HomeAssistant, freezer):
+    hass.config.language = "de"
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-12-31 12:00:00+00:00")
+    sent = async_mock_service(hass, "notify", "phone")
+    set_room(hass, BUERO, "heizung_buro")
+    await setup_entry(hass, options={"reminder_notify": "notify.phone", "language": "en"})
+    freezer.move_to("2026-12-31 18:00:00+00:00")
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert sent[0].data["title"] == "Valve Watch: read your meters"
 
 
 async def test_no_reminder_without_target(hass: HomeAssistant, freezer):

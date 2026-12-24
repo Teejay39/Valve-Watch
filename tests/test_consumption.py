@@ -108,6 +108,19 @@ async def test_weekly_report_is_sent(hass: HomeAssistant, freezer):
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize(("language", "title"), [("de", "deine Heizwoche"), ("en", "your heating week"), ("auto", "your heating week")])
+async def test_weekly_report_language(hass: HomeAssistant, freezer, language, title):
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-01-18 17:58:00+00:00")  # Sunday
+    calls = async_mock_service(hass, "notify", "handy")
+    set_room(hass, BUERO, "heizung_buro")
+    await setup_entry(hass, options={"report_notify": "notify.handy", "language": language})
+    freezer.move_to("2026-01-18 18:00:00+00:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert title in calls[0].data["title"]
+
+
 async def test_options_sizes_costs_report(hass: HomeAssistant):
     set_room(hass, BUERO, "heizung_buro")
     entry = await setup_entry(hass)
@@ -120,7 +133,7 @@ async def test_options_sizes_costs_report(hass: HomeAssistant):
     result = await open_step("sizes")
     assert result["step_id"] == "size"
     result = await flow.async_configure(result["flow_id"], {"width_cm": 100, "height_cm": 60, "radiator_type": "22"})
-    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["type"] is FlowResultType.MENU
     await hass.async_block_till_done()
     assert entry.runtime_data.rooms[0].watts == 1800
 
@@ -147,8 +160,8 @@ async def test_options_sizes_costs_report(hass: HomeAssistant):
     await hass.async_block_till_done()
     assert "price_ct" not in entry.options and entry.runtime_data.price is None
 
-    result = await open_step("report")
-    assert result["step_id"] == "report"
+    result = await open_step("notifications")
+    assert result["step_id"] == "notifications"
     await flow.async_configure(result["flow_id"], {"report_notify": "notify.handy"})
     await hass.async_block_till_done()
     assert entry.options["report_day"] == "sun"
