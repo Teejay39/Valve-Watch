@@ -14,7 +14,7 @@ from custom_components.valve_watch.const import DOMAIN
 
 from .test_integration import BUERO, COUCH, room, set_room
 
-CATEGORIES = ["general", "notifications", "rooms_select", "sizes", "warnings", "costs", "water", "forecast"]
+CATEGORIES = ["general", "notifications", "rooms_select", "sizes", "warnings", "costs", "prices", "water", "forecast"]
 MENU = [*CATEGORIES, "finish"]
 OPTIONS = {
     "language": "de",
@@ -22,6 +22,10 @@ OPTIONS = {
     "report_notify": "notify.mobile_app_a",
     "report_day": "mon",
     "report_time": "07:30:00",
+    "reminder_notify": "notify.mobile_app_a",
+    "reminder_day": 15,
+    "reminder_time": "19:00:00",
+    "price_changes": [{"valid_from": "2027-01-01", "price_ct": 14}],
     "rooms": [
         room(BUERO, "Büro", "heizung_buro", window_entity="binary_sensor.fenster", width_cm=100, height_cm=60, radiator_type="22"),
         room(COUCH, "Couch", "heizung_couch", battery_entity="sensor.batterie", power_w=900),

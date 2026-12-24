@@ -7,6 +7,7 @@ the difference between two readings, scaled up to a whole year.
 from __future__ import annotations
 
 from calendar import monthrange
+from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
 
@@ -29,6 +30,30 @@ def heating_share(start: date, end: date) -> float:
         total += DEGREE_PER_MILLE[day.month - 1] / monthrange(day.year, day.month)[1]
         day += timedelta(days=1)
     return total / 1000
+
+
+def price_on(base: dict[str, Any], changes: list[dict[str, Any]], key: str, day: date) -> float | None:
+    """The price that applies on a day: the base price, replaced by every change up to that day."""
+    value = base.get(key)
+    for change in sorted(changes, key=lambda c: c["valid_from"]):
+        if change["valid_from"] <= day.isoformat() and change.get(key) is not None:
+            value = change[key]
+    return None if value is None else float(value)
+
+
+def average(start: date, end: date, value_on: Callable[[date], float | None], heating: bool) -> float | None:
+    """Mean of a price between two dates (after start, up to end), by heating need or by days."""
+    total = weights = 0.0
+    day = start + timedelta(days=1)
+    while day <= end:
+        value = value_on(day)
+        if value is None:
+            return None
+        weight = DEGREE_PER_MILLE[day.month - 1] / monthrange(day.year, day.month)[1] if heating else 1.0
+        total += value * weight
+        weights += weight
+        day += timedelta(days=1)
+    return total / weights if weights else None
 
 
 def points(readings: list[dict[str, Any]], key: str, bill_date: date | None, bill_value: float | None) -> list[Point]:
@@ -64,21 +89,21 @@ def per_year(measured: dict[str, Any] | None, heating: bool) -> float | None:
     return measured["amount"] * 365 / measured["days"]
 
 
-def water_meter(values: list[Point], price: float | None) -> dict[str, Any]:
-    """What one water meter says."""
+def water_meter(values: list[Point], price: float | None, past_price: float | None) -> dict[str, Any]:
+    """What one water meter says. ``past_price`` applied while the water was used, ``price`` applies now."""
     measured = span(values)
     year = per_year(measured, heating=False)
 
-    def cost(amount: float | None) -> float | None:
+    def cost(amount: float | None, price: float | None) -> float | None:
         return None if amount is None or price is None else amount * price
 
     return {
         "since": measured["from"].isoformat() if measured else None,
         "amount": measured["amount"] if measured else None,
-        "cost": cost(measured["amount"] if measured else None),
+        "cost": cost(measured["amount"] if measured else None, past_price),
         "litres_per_day": measured["amount"] * 1000 / measured["days"] if measured else None,
         "per_year": year,
-        "cost_per_year": cost(year),
+        "cost_per_year": cost(year, price),
     }
 
 

@@ -39,11 +39,14 @@ from .const import (
     CONF_POWER,
     CONF_ROOMS,
     CONF_TYPE,
+    CONF_VALID_FROM,
     CONF_WIDTH,
     CONF_WINDOW,
     DEFAULT_CARD_DESIGN,
     DEFAULT_LANGUAGE,
     DEFAULT_OPTIONS,
+    DEFAULT_REMINDER_DAY,
+    DEFAULT_REMINDER_TIME,
     DEFAULT_REPORT_DAY,
     DEFAULT_REPORT_TIME,
     DOMAIN,
@@ -72,11 +75,16 @@ from .const import (
     OPT_NO_RISE_HOURS,
     OPT_OUTDOOR,
     OPT_PRICE,
+    OPT_PRICE_CHANGES,
+    OPT_REMINDER_DAY,
+    OPT_REMINDER_TARGET,
+    OPT_REMINDER_TIME,
     OPT_REPORT_DAY,
     OPT_REPORT_TARGET,
     OPT_REPORT_TIME,
     OPT_STUCK_MINUTES,
     OPT_WINDOW_MINUTES,
+    PRICE_KEYS,
     SIZE_KEYS,
     WEEKDAYS,
 )
@@ -88,7 +96,7 @@ OPEN_HINTS = ("valve_opening_degree", "opening_degree", "ventiloffnungswinkel", 
 CLOSE_HINTS = ("valve_closing_degree", "closing_degree", "ventilschliesswinkel", "schliesswinkel")
 
 # Order of the settings menu
-MENU = ("general", "notifications", "rooms_select", "sizes", "warnings", "costs", "water", "forecast", "finish")
+MENU = ("general", "notifications", "rooms_select", "sizes", "warnings", "costs", "prices", "water", "forecast", "finish")
 
 # Notify actions that cannot take the weekly report or are no phone
 HIDDEN_NOTIFY = ("send_message", "persistent_notification")
@@ -443,6 +451,37 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
         schema = {vol.Optional(k, description={"suggested_value": options.get(k)}): v for k, v in fields.items()}
         return self.async_show_form(step_id=step_id, data_schema=vol.Schema(schema))
 
+    async def async_step_prices(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """New prices from a date on. A date without any price removes that change."""
+        changes = list(self.config_entry.options.get(OPT_PRICE_CHANGES, []))
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            day = user_input.get(CONF_VALID_FROM)
+            prices = {k: user_input[k] for k in PRICE_KEYS if user_input.get(k) is not None}
+            if not day and not prices:
+                return await self._save(dict(self.config_entry.options))
+            others = [c for c in changes if c[CONF_VALID_FROM] != day]
+            if day and prices:
+                others.append({CONF_VALID_FROM: day, **prices})
+            if day and (prices or len(others) < len(changes)):
+                others.sort(key=lambda c: c[CONF_VALID_FROM])
+                return await self._save({**self.config_entry.options, OPT_PRICE_CHANGES: others})
+            errors["base"] = "no_prices" if day else "no_date"
+
+        units = dict(zip(PRICE_KEYS, ("ct/kWh", "€", "€/m³", "€/m³", "€")))
+        schema: dict[Any, Any] = {vol.Optional(CONF_VALID_FROM): DateSelector()}
+        schema.update({vol.Optional(k): _number_box(10000, unit) for k, unit in units.items()})
+        stored = [
+            f"- {c[CONF_VALID_FROM]}: " + ", ".join(f"{c[k]:g} {units[k]}" for k in PRICE_KEYS if k in c)
+            for c in changes
+        ]
+        return self.async_show_form(
+            step_id="prices",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+            description_placeholders={"changes": "\n".join(stored) or "–"},
+        )
+
     async def async_step_water(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Water meters and water prices."""
         sensor = EntitySelector(EntitySelectorConfig(domain="sensor", device_class="water"))
@@ -474,26 +513,39 @@ class ValveWatchOptionsFlow(_RoomsFlowMixin, OptionsFlow):
             return await self._save_optional(tuple(fields), user_input)
         return self._optional_form("forecast", fields)
 
-    async def async_step_notifications(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Weekly notification."""
-        keys = (OPT_REPORT_TARGET, OPT_REPORT_DAY, OPT_REPORT_TIME)
-        if user_input is not None:
-            return await self._save_optional(keys, user_input)
-        options = self.config_entry.options
+    def _notify_selector(self) -> SelectSelector:
         names = [n for n in self.hass.services.async_services_for_domain("notify") if n not in HIDDEN_NOTIFY]
         names.sort(key=lambda n: (not n.startswith("mobile_app_"), n))  # phones first
         targets = [f"notify.{name}" for name in names]
+        return SelectSelector(SelectSelectorConfig(options=targets, custom_value=True, mode=SelectSelectorMode.DROPDOWN))
+
+    async def async_step_notifications(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Weekly report and meter reminder."""
+        keys = (OPT_REPORT_TARGET, OPT_REPORT_DAY, OPT_REPORT_TIME, OPT_REMINDER_TARGET, OPT_REMINDER_DAY, OPT_REMINDER_TIME)
+        if user_input is not None:
+            return await self._save_optional(keys, user_input)
+        options = self.config_entry.options
+
+        def target(key: str) -> Any:
+            return vol.Optional(key, description={"suggested_value": options.get(key)})
+
+        def required(key: str, default: Any) -> Any:
+            return vol.Required(key, default=options.get(key, default))
+
         return self.async_show_form(
             step_id="notifications",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
-                        OPT_REPORT_TARGET, description={"suggested_value": options.get(OPT_REPORT_TARGET)}
-                    ): SelectSelector(SelectSelectorConfig(options=targets, custom_value=True, mode=SelectSelectorMode.DROPDOWN)),
-                    vol.Required(OPT_REPORT_DAY, default=options.get(OPT_REPORT_DAY, DEFAULT_REPORT_DAY)): SelectSelector(
+                    target(OPT_REPORT_TARGET): self._notify_selector(),
+                    required(OPT_REPORT_DAY, DEFAULT_REPORT_DAY): SelectSelector(
                         SelectSelectorConfig(options=list(WEEKDAYS), translation_key=OPT_REPORT_DAY)
                     ),
-                    vol.Required(OPT_REPORT_TIME, default=options.get(OPT_REPORT_TIME, DEFAULT_REPORT_TIME)): TimeSelector(),
+                    required(OPT_REPORT_TIME, DEFAULT_REPORT_TIME): TimeSelector(),
+                    target(OPT_REMINDER_TARGET): self._notify_selector(),
+                    required(OPT_REMINDER_DAY, DEFAULT_REMINDER_DAY): NumberSelector(
+                        NumberSelectorConfig(min=1, max=28, step=1, mode=NumberSelectorMode.BOX)
+                    ),
+                    required(OPT_REMINDER_TIME, DEFAULT_REMINDER_TIME): TimeSelector(),
                 }
             ),
         )

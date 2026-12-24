@@ -25,6 +25,9 @@ The card is available in **English and German**.
 - **Yearly forecast:** expected bill against your advance payments, before the bill arrives (optional)
 - **Reading log:** every meter reading with date and time, to save as a CSV file
 - **Weekly report** as a notification, with hints where to look
+- **Meter reminder** once a month and on 31 December
+- **Photos of the meters**, saved with date and time next to the reading
+- **Price changes** from a date on, so that old months stay right
 - **Warnings:** window open, target reached but valve still open, no temperature rise, battery low, thermostat offline
 - **Sensors** per room and for the whole house, for your automations
 - **Automatic detection** of the valve entities of a Sonoff TRVZB (ZHA and Zigbee2MQTT)
@@ -146,6 +149,9 @@ YAML examples are in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/do
 | Send the weekly report to | none | Pick your phone from the list, or type your own notify action. Empty = no report |
 | Weekday | Sunday | Day the report is sent |
 | Time | 18:00 | Time the report is sent |
+| Send the meter reminder to | none | Notify action for the reminder to read the meters. Empty = no reminder |
+| Day of the month | 1 | 1 to 28. The reminder also comes on 31 December |
+| Time | 18:00 | Time the reminder is sent |
 
 ### Rooms
 
@@ -174,6 +180,13 @@ One room after the other: width, height and type, or the power in W. Without a s
 | Fixed costs per year | empty | |
 | Outdoor temperature | none | Sensor or weather entity, for the weather adjusted comparison |
 | Heat meter | none | Energy sensor, if your meter is read automatically |
+
+### New prices from a date
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Valid from | empty | First day of the new prices |
+| Price per kWh, fixed costs, water prices | empty | Only what changes. Without any price the entry for that day is removed |
 
 ### Water
 

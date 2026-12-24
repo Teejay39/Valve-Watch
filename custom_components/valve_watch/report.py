@@ -70,3 +70,44 @@ def build_report(usage: dict[str, Any], language: str) -> tuple[str, str]:
     if year and year["balance"] is not None:
         lines.append(t["pay" if year["balance"] > 0 else "credit"].format(year=year["year"], sum=num(abs(year["balance"]), 0)))
     return t["title"], "\n".join(lines)
+
+
+REMINDER = {
+    "de": {
+        "title": "Valve Watch: Zähler ablesen",
+        "month": "Zeit für den monatlichen Zählerstand.",
+        "year": "Jahresende: heute noch ablesen, das hilft bei der Abrechnung.",
+        "photo": "Am besten gleich mit Foto in der Karte speichern.",
+        "last": "zuletzt {value} {unit}",
+        "heat": "Wärmezähler",
+        "warm": "Warmwasser",
+        "cold": "Kaltwasser",
+    },
+    "en": {
+        "title": "Valve Watch: read your meters",
+        "month": "Time for the monthly meter reading.",
+        "year": "End of the year: read the meters today, it helps with the bill.",
+        "photo": "Best saved in the card together with a photo.",
+        "last": "last {value} {unit}",
+        "heat": "Heat meter",
+        "warm": "Warm water",
+        "cold": "Cold water",
+    },
+}
+
+
+def build_reminder(meters: list[tuple[str, float | None]], year_end: bool, language: str) -> tuple[str, str]:
+    """Title and message that ask for the readings of the given meters."""
+    lang = "de" if language.lower().startswith("de") else "en"
+    t = REMINDER[lang]
+    lines = [t["year" if year_end else "month"]]
+    for meter, value in meters:
+        line = t[meter]
+        if value is not None:
+            text = f"{value:.3f}".rstrip("0").rstrip(".")
+            if lang == "de":
+                text = text.replace(".", ",")
+            line += f" ({t['last'].format(value=text, unit='kWh' if meter == 'heat' else 'm³')})"
+        lines.append(line)
+    lines.append(t["photo"])
+    return t["title"], "\n".join(lines)

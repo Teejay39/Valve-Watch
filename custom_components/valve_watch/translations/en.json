@@ -57,6 +57,7 @@
           "sizes": "Radiator sizes",
           "warnings": "Warnings and limits",
           "costs": "Costs and weather",
+          "prices": "New prices from a date",
           "water": "Water",
           "forecast": "Yearly forecast",
           "finish": "Done"
@@ -74,11 +75,14 @@
       },
       "notifications": {
         "title": "Notifications",
-        "description": "The weekly report: one message per week with consumption, comparison and hints. Empty = no report.",
+        "description": "The weekly report arrives once a week with consumption, comparison and hints. The meter reminder arrives once a month and on 31 December, unless the readings were just entered. An empty target switches that one off.",
         "data": {
           "report_notify": "Send the weekly report to",
-          "report_day": "Weekday",
-          "report_time": "Time"
+          "report_day": "Report: weekday",
+          "report_time": "Report: time",
+          "reminder_notify": "Send the meter reminder to",
+          "reminder_day": "Reminder: day of the month",
+          "reminder_time": "Reminder: time"
         }
       },
       "rooms_select": {
@@ -129,7 +133,7 @@
       },
       "costs": {
         "title": "Costs and weather",
-        "description": "All optional. You find the price on your heating bill.",
+        "description": "Everything is optional. You find the price on your heating bill. If it changes later, enter the new one under \"New prices from a date\", so that old months stay right.",
         "data": {
           "price_ct": "Price per kWh (usage part)",
           "fixed_per_year": "Fixed costs per year",
@@ -174,11 +178,25 @@
           "other_costs_per_year": "Everything except heating and water, such as caretaker, insurance and waste. With water switched off, include the water costs here.",
           "bill_date": "The readings on your last bill count like earlier readings, so a forecast is possible right away."
         }
+      },
+      "prices": {
+        "title": "New prices from a date",
+        "description": "For prices that only apply from a certain day, for example from your next bill. Empty fields stay as they are. Saving the same date again replaces the entry, without any price it is removed.\n\nEntered so far:\n{changes}",
+        "data": {
+          "valid_from": "Valid from",
+          "price_ct": "Price per kWh",
+          "fixed_per_year": "Fixed costs per year",
+          "water_price": "Price per m³ of water including waste water",
+          "warming_price": "Heating the warm water per m³",
+          "water_fixed_per_year": "Fixed water costs per year"
+        }
       }
     },
     "error": {
       "no_rooms": "Please select at least one thermostat.",
-      "same_entity": "Opening and closing degree must be different entities."
+      "same_entity": "Opening and closing degree must be different entities.",
+      "no_prices": "Please enter at least one price.",
+      "no_date": "Please enter the day the prices apply from."
     }
   },
   "entity": {

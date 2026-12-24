@@ -5,7 +5,7 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.5.1";
+const FALLBACK_VERSION = "0.6.0";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- reload after an update
@@ -176,7 +176,7 @@ const TEXT = {
     log_manual: "von Hand",
     log_sensor: "Sensor",
     log_bill: "Abrechnung",
-    log_head: ["Zähler", "Datum", "Uhrzeit", "Stand", "Einheit", "Quelle", "Gelöscht am"],
+    log_head: ["Zähler", "Datum", "Uhrzeit", "Stand", "Einheit", "Quelle", "Gelöscht am", "Fotos"],
     year_total: "Erwartete Kosten",
     year_advances: "Vorauszahlungen",
     year_needed: (v) => `Passend wären ${v} im Monat.`,
@@ -207,6 +207,15 @@ const TEXT = {
     meter_saved: "Gespeichert",
     meter_low: "Kleiner als der letzte Stand",
     meter_bad: "Bitte eine Zahl eingeben",
+    meter_photo_failed: "Stand gespeichert, das Foto nicht. Unter „Alle Zählerstände“ noch einmal hinzufügen.",
+    photo_failed: "Das Foto wurde nicht gespeichert.",
+    photo_big: "Das Foto ist größer als 15 MB.",
+    photo: "Foto",
+    photo_add: "Foto hinzufügen",
+    photo_show: (n) => `Foto ${n} ansehen`,
+    photo_close: "Foto schließen",
+    photo_save: "Foto speichern",
+    photo_added: (d) => `Foto vom ${d}`,
     rough: "Grob geschätzt. Genauer wird es mit zwei Zählerständen im Abstand von ein paar Tagen Heizen.",
     loading: "Lädt …",
     ed_view: "Startansicht",
@@ -297,7 +306,7 @@ const TEXT = {
     log_manual: "typed",
     log_sensor: "sensor",
     log_bill: "bill",
-    log_head: ["Meter", "Date", "Time", "Reading", "Unit", "Source", "Deleted on"],
+    log_head: ["Meter", "Date", "Time", "Reading", "Unit", "Source", "Deleted on", "Photos"],
     year_total: "Expected costs",
     year_advances: "Advance payments",
     year_needed: (v) => `${v} a month would cover it.`,
@@ -328,6 +337,15 @@ const TEXT = {
     meter_saved: "Saved",
     meter_low: "Lower than the last reading",
     meter_bad: "Please enter a number",
+    meter_photo_failed: "Reading saved, the photo was not. Add it again under \"All meter readings\".",
+    photo_failed: "The photo was not saved.",
+    photo_big: "The photo is larger than 15 MB.",
+    photo: "Photo",
+    photo_add: "Add photo",
+    photo_show: (n) => `Show photo ${n}`,
+    photo_close: "Close photo",
+    photo_save: "Save photo",
+    photo_added: (d) => `photo added ${d}`,
     rough: "Rough estimate. It gets accurate with two meter readings, a few days of heating apart.",
     loading: "Loading …",
     ed_view: "Start view",
@@ -427,6 +445,12 @@ const STYLE = `
   .u-log div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 4px 0; border-top: 1px solid var(--hc-track); }
   .u-log small { width: 100%; color: var(--secondary-text-color); }
   .u-log .gone b { text-decoration: line-through; }
+  .u-meter .u-photo { padding: 8px 12px; background: transparent; color: var(--primary-text-color); border: 1px solid var(--hc-track); --mdc-icon-size: 20px; white-space: nowrap; }
+  .u-meter .u-photo.on { border-color: var(--hc-heat); color: var(--hc-heat); }
+  .u-log .u-link { margin: 2px 12px 0 0; font-size: .8125rem; }
+  .u-view { margin-top: 8px; }
+  .u-view img { display: block; max-width: 100%; max-height: 420px; border-radius: 8px; }
+  .u-view a { display: inline-block; margin-top: 14px; margin-right: 16px; font-size: .875rem; color: var(--primary-color); }
   .u-meter button { padding: 8px 16px; border: 0; border-radius: 8px; font: inherit; cursor: pointer; background: var(--hc-heat); color: #fff; }
 `;
 
@@ -496,6 +520,9 @@ class ValveWatchCard extends HTMLElement {
     this._inputs = {}; // typed meter readings (heat, warm, cold), kept across renders
     this._notes = {};
     this._log = null; // all readings, loaded while the list is open
+    this._photos = {}; // chosen for the next reading, per meter
+    this._view_photo = null; // the stored photo that is open
+    this._logNote = null;
     this.attachShadow({ mode: "open" });
   }
 
@@ -789,7 +816,8 @@ class ValveWatchCard extends HTMLElement {
   _meterField(key, unit, label) {
     const t = this._t();
     const note = this._notes[key];
-    return `<div class="u-meter" data-meter="${key}"><input type="text" inputmode="decimal" aria-label="${esc(label)} (${unit})" placeholder="${unit}" value="${esc(this._inputs[key] || "")}"><button class="u-save">${esc(t.meter_save)}</button></div>
+    const chosen = !!this._photos[key];
+    return `<div class="u-meter" data-meter="${key}"><input type="text" inputmode="decimal" aria-label="${esc(label)} (${unit})" placeholder="${unit}" value="${esc(this._inputs[key] || "")}"><button class="u-photo ${chosen ? "on" : ""}" aria-label="${esc(t.photo_add)}" aria-pressed="${chosen}" title="${esc(t.photo_add)}"><ha-icon icon="${chosen ? "mdi:camera-check" : "mdi:camera-outline"}"></ha-icon></button><button class="u-save">${esc(t.meter_save)}</button></div>
       <div class="u-sub u-note">${esc(note ? t[note] : "")}</div>`;
   }
 
@@ -808,6 +836,7 @@ class ValveWatchCard extends HTMLElement {
       unit: row.meter === "heat" ? "kWh" : "m³",
       source: row.source ? t["log_" + row.source] : "",
       deleted: row.deleted ? this._when(row.deleted).join(" ") : "",
+      photos: row.photos || [],
     };
   }
 
@@ -817,12 +846,71 @@ class ValveWatchCard extends HTMLElement {
     const rows = this._log
       .map((row) => {
         const r = this._logRow(row);
-        const info = [r.when.join(" ").trim(), r.source, r.deleted && t.log_deleted(r.deleted)].filter(Boolean).join(" · ");
-        return `<div class="${r.deleted ? "gone" : ""}"><span>${esc(r.meter)}</span><b>${esc(`${r.value} ${r.unit}`)}</b><small>${esc(info)}</small></div>`;
+        // a photo from a later day says so, it shows the meter as it was then
+        const late = r.photos.filter((p) => p.added.slice(0, 10) !== row.ts.slice(0, 10)).map((p) => t.photo_added(this._date(p.added)));
+        const info = [r.when.join(" ").trim(), r.source, r.deleted && t.log_deleted(r.deleted), ...late].filter(Boolean).join(" · ");
+        const links = r.photos.map((p, i) => `<button class="u-link u-photo-show" data-file="${esc(p.file)}">${esc(t.photo_show(r.photos.length > 1 ? i + 1 : "").replace("  ", " "))}</button>`);
+        if (row.source !== "bill" && !row.deleted && r.photos.length < 5)
+          links.push(`<button class="u-link u-photo-add" data-meter="${esc(row.meter)}" data-ts="${esc(row.ts)}">${esc(t.photo_add)}</button>`);
+        return `<div class="${r.deleted ? "gone" : ""}"><span>${esc(r.meter)}</span><b>${esc(`${r.value} ${r.unit}`)}</b><small>${esc(info)}</small>${links.length ? `<small>${links.join("")}</small>` : ""}</div>`;
       })
       .join("");
     return `<button class="u-link u-log-toggle">${esc(t.log_hide)}</button>${this._log.length ? `<button class="u-link u-log-csv">${esc(t.log_csv)}</button>` : ""}
-      <div class="u-log">${rows || esc(t.log_empty)}</div>`;
+      <div class="u-log">${rows || esc(t.log_empty)}</div>
+      ${this._logNote ? `<div class="u-sub">${esc(t[this._logNote])}</div>` : ""}${this._photoView()}`;
+  }
+
+  // ------------------------------------------------------------------ photos of the meter
+  _photoView() {
+    const t = this._t();
+    const shown = this._view_photo;
+    if (!shown) return "";
+    // browsers cannot show HEIC, it can only be saved
+    const image = shown.file.endsWith(".heic") ? "" : `<img src="${esc(shown.url)}" alt="${esc(t.photo)}">`;
+    return `<div class="u-view">${image}<a href="${esc(shown.url)}" download="${esc(shown.file)}">${esc(t.photo_save)}</a><button class="u-link u-photo-close">${esc(t.photo_close)}</button></div>`;
+  }
+
+  /** The file picker stays outside of the shadow root, so that a redraw cannot remove it while it is open. */
+  _pickPhoto(done) {
+    if (!this._picker) {
+      this._picker = document.createElement("input");
+      this._picker.type = "file";
+      this._picker.accept = "image/*";
+      this._picker.style.display = "none";
+      this.appendChild(this._picker);
+    }
+    this._picker.value = "";
+    this._picker.onchange = () => this._picker.files[0] && done(this._picker.files[0]);
+    this._picker.click();
+  }
+
+  /** Returns "" or the text key that says what went wrong. */
+  async _sendPhoto(meter, ts, file) {
+    if (file.size > 15 * 1024 * 1024) return "photo_big";
+    try {
+      const res = await this._hass.fetchWithAuth(`/api/valve_watch/photos?meter=${meter}&ts=${encodeURIComponent(ts)}`, { method: "POST", body: file });
+      return res.ok ? "" : "photo_failed";
+    } catch (err) {
+      return "photo_failed";
+    }
+  }
+
+  async _showPhoto(file) {
+    this._closePhoto();
+    try {
+      const res = await this._hass.fetchWithAuth(`/api/valve_watch/photos/${encodeURIComponent(file)}`);
+      if (!res.ok) throw new Error(res.status);
+      this._view_photo = { file, url: URL.createObjectURL(await res.blob()) };
+      this._logNote = null;
+    } catch (err) {
+      this._logNote = "photo_failed";
+    }
+    this._render();
+  }
+
+  _closePhoto() {
+    if (this._view_photo) URL.revokeObjectURL(this._view_photo.url);
+    this._view_photo = null;
   }
 
   /** Semicolons and the decimal sign of the language, so that a spreadsheet opens it as it is. */
@@ -831,7 +919,8 @@ class ValveWatchCard extends HTMLElement {
     const rows = this._log.map((row) => {
       const r = this._logRow(row);
       const value = String(row.value);
-      return [r.meter, r.when[0], r.when[1], this._lang() === "de" ? value.replace(".", ",") : value, r.unit, r.source, r.deleted];
+      const files = r.photos.map((p) => p.file).join(", ");
+      return [r.meter, r.when[0], r.when[1], this._lang() === "de" ? value.replace(".", ",") : value, r.unit, r.source, r.deleted, files];
     });
     return [this._t().log_head, ...rows].map((cells) => cells.map(quote).join(";")).join("\r\n");
   }
@@ -939,6 +1028,13 @@ class ValveWatchCard extends HTMLElement {
       await this._hass.callService("number", "set_value", { entity_id: source.reading_entity, value });
       this._inputs[key] = "";
       this._notes[key] = "meter_saved";
+      const photo = this._photos[key];
+      if (photo) {
+        delete this._photos[key];
+        const rows = (await this._hass.callWS({ type: "valve_watch/readings" })).readings;
+        const row = rows.find((r) => r.meter === key && r.source === "manual" && !r.deleted && r.value === value);
+        if (!row || (await this._sendPhoto(key, row.ts, photo))) this._notes[key] = "meter_photo_failed";
+      }
       this._usageAt = 0;
       await this._loadUsage();
       if (this._log) await this._loadLog();
@@ -1014,7 +1110,10 @@ class ValveWatchCard extends HTMLElement {
         .map((r) => this._room(r))
         .join("")}`;
     }
+    const scrolled = this.shadowRoot.querySelector(".u-log")?.scrollTop || 0;
     this.shadowRoot.innerHTML = `<style>${STYLE}${modern ? MODERN_STYLE : ""}</style><ha-card>${body}</ha-card><div class="tip"></div>`;
+    const log = this.shadowRoot.querySelector(".u-log");
+    if (log) log.scrollTop = scrolled;
     this._bind();
   }
 
@@ -1178,6 +1277,17 @@ class ValveWatchCard extends HTMLElement {
         input.blur();
         this._saveReading(key);
       });
+      field.querySelector(".u-photo").addEventListener("click", () => {
+        if (this._photos[key]) {
+          delete this._photos[key]; // a second tap takes the photo back
+          return this._render();
+        }
+        this._pickPhoto((file) => {
+          this._photos[key] = file;
+          root.activeElement?.blur?.();
+          this._render();
+        });
+      });
       field.querySelector(".u-save").addEventListener("click", () => {
         root.activeElement?.blur?.();
         this._saveReading(key);
@@ -1186,6 +1296,22 @@ class ValveWatchCard extends HTMLElement {
     root.querySelector(".u-log-toggle")?.addEventListener("click", () => {
       if (!this._log) return this._loadLog();
       this._log = null;
+      this._logNote = null;
+      this._closePhoto();
+      this._render();
+    });
+    root.querySelectorAll(".u-photo-add").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const { meter, ts } = btn.dataset;
+        this._pickPhoto(async (file) => {
+          this._logNote = (await this._sendPhoto(meter, ts, file)) || null;
+          await this._loadLog();
+        });
+      })
+    );
+    root.querySelectorAll(".u-photo-show").forEach((btn) => btn.addEventListener("click", () => this._showPhoto(btn.dataset.file)));
+    root.querySelector(".u-photo-close")?.addEventListener("click", () => {
+      this._closePhoto();
       this._render();
     });
     root.querySelector(".u-log-csv")?.addEventListener("click", () => this._download());

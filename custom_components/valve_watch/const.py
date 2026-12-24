@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "valve_watch"
-VERSION = "0.5.1"
+VERSION = "0.6.0"
 
 # Config / options keys
 CONF_ROOMS = "rooms"
@@ -40,6 +40,25 @@ OPT_WARMING_PRICE = "warming_price"  # heating the warm water, on top
 OPT_WATER_FIXED = "water_fixed_per_year"
 OPT_WARM_ENTITY = "water_warm_entity"
 OPT_COLD_ENTITY = "water_cold_entity"
+
+# Prices that change on a date, e.g. with the next utility bill. The options above apply until
+# the first change; each change holds only the prices that are different from that day on.
+OPT_PRICE_CHANGES = "price_changes"
+CONF_VALID_FROM = "valid_from"
+PRICE_KEYS = (OPT_PRICE, OPT_FIXED, OPT_WATER_PRICE, OPT_WARMING_PRICE, OPT_WATER_FIXED)
+
+# Reminder to read the meters, once a month and on 31 December
+OPT_REMINDER_TARGET = "reminder_notify"
+OPT_REMINDER_DAY = "reminder_day"
+OPT_REMINDER_TIME = "reminder_time"
+DEFAULT_REMINDER_DAY = 1
+DEFAULT_REMINDER_TIME = "18:00:00"
+REMINDER_DONE_DAYS = 3  # a reading this recent makes the monthly reminder unnecessary
+
+# Photos of the meters. Not below /config/www, which is readable without a login.
+PHOTO_DIR = f"{DOMAIN}_photos"
+MAX_PHOTO_BYTES = 15 * 1024 * 1024
+MAX_PHOTOS_PER_READING = 5
 
 # Forecast of the yearly utility bill, off until an advance payment is entered
 OPT_ADVANCE = "advance_monthly"
