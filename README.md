@@ -5,44 +5,46 @@
   <img alt="Valve Watch" src="custom_components/valve_watch/brand/logo.png">
 </picture>
 
-A card and integration for Home Assistant that shows how much each radiator **really** heats.
-If you drive Sonoff TRVZB valves with your own controller, the thermostat often says *idle* while the valve is still
-partly open. Valve Watch works out the real valve position per room, counts the heating time, warns you when something looks wrong and shows how much heat every room uses, in kWh and, if you like, in euros.
-It can also keep track of your water meters and tell you early whether the yearly utility bill will ask for more money.
-The card is available in **English and German**.
+A card for your Home Assistant dashboard that shows how much each radiator **really** heats.
+If you drive Sonoff TRVZB valves with your own controller, the thermostat often says *idle* while the valve is still partly open.
+Valve Watch works out the real valve position, counts the heating time, warns you when something looks wrong and shows what every room uses.
+The card and the notifications are available in **English and German**.
 
 <p align="center"><img src="docs/images/designs.gif" alt="The Valve Watch card: Classic, Modern and the Consumption view" width="400"></p>
 
+<sub>All pictures show invented sample data.</sub>
+
 ## Features
 
-- **Real valve opening per room**, next to what the thermostat says
-- **Heating while idle** badge for rooms that heat without the thermostat showing it
-- **Short list:** one line per radiator, with a second line only when something needs your attention
-- **Sorting in the card:** by room (the areas of Home Assistant), by dragging radiators yourself, by valve opening or by name, the same on every device
-- **One place for all meter readings:** the button **Meter readings** turns orange when a reading is due
-- **Timeline** of the last 24 hours in the details of a room, with hidden heating in purple
-- **Heating time** for today, this week and this month, kept across restarts
-- **Consumption per room** and for the whole home: weighted by valve opening and radiator size, compared with last week and last month, also weather adjusted
-- **Heating costs** from your price per kWh, calibrated with the readings of your heat meter
-- **Water:** warm and cold water meters with use and cost (optional)
-- **Yearly forecast:** expected bill against your advance payments, before the bill arrives (optional)
-- **Reading log:** every meter reading with date and time, to save as a CSV file
-- **Weekly report** as a notification, with hints where to look
-- **Meter reminder** once a month and on 31 December
-- **Photos of the meters**, saved with date and time next to the reading
-- **Price changes** from a date on, so that old months stay right
+- **Real valve opening per room**, next to what the thermostat says, and a badge for rooms that **heat while idle**
+- **Heating time** for today, this week and this month, and a **timeline** of the last 24 hours
 - **Warnings:** window open, target reached but valve still open, no temperature rise, battery low, thermostat offline
+- **Consumption and costs** per room and for the whole home, compared with last week and last month, also weather adjusted
+- **Water** meters with use and cost, and a **yearly forecast** of the bill against your advance payments (both optional)
+- **Meter readings** in one place, with **photos**, a log of all readings (CSV) and **price changes** from a date on
+- **Weekly report** and **meter reminder** as push notifications
+- **Sorting in the card** by room, by hand, by valve opening or by name, the same on every device
 - **Sensors** per room and for the whole house, for your automations
 - **Automatic detection** of the valve entities of a Sonoff TRVZB (ZHA and Zigbee2MQTT)
-- Two **designs**, a visual card editor, dark and light themes
+- Two **designs**, a visual card editor, dark and light themes, usable with keyboard and screen reader
+- All data stays in Home Assistant and survives restarts
+
+More in [Using Valve Watch](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md) and [Card](https://github.com/Teejay39/Valve-Watch/blob/main/docs/cards.md).
 
 ## Installation
 
-### HACS (custom repository)
+### Marketplace
 
-1. HACS → three dots (top right) → **Custom repositories**
-2. Add `https://github.com/Teejay39/Valve-Watch` with category **Integration**
-3. Install **Valve Watch** and restart Home Assistant
+The Marketplace is what HACS is called since Home Assistant 2026.11. Valve Watch is not in its list, so you add it as a **custom repository**:
+
+1. Click the button below and confirm that you want to add the repository
+2. Click **Install**
+3. Restart Home Assistant
+
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Teejay39&repository=Valve-Watch&category=integration)
+
+Without the button: in the Marketplace choose **Add from link** and enter `https://github.com/Teejay39/Valve-Watch`.
+Before Home Assistant 2026.11: HACS → three dots (top right) → **Custom repositories**, the same address, category **Integration**.
 
 ### Manual
 
@@ -51,63 +53,25 @@ The card is available in **English and German**.
 
 ## Setup
 
-1. **Settings → Devices & services → Add integration → Valve Watch**
-2. Choose language and card design. Both are preset.
-3. Select your thermostats. For each room check the detected *opening degree* and *closing degree* entities.
-   A window contact and a battery sensor are optional.
-4. Edit your dashboard → **Add card → Valve Watch**
+1. **Settings → Devices & services → Add integration → Valve Watch** and choose language and card design
+2. Select your thermostats. For each room check the detected *opening degree* and *closing degree* entities. A window contact and a battery sensor are optional.
+3. Edit your dashboard → **Add card → Valve Watch**. All options are in the visual editor.
 
-The card loads itself, you do not have to add a dashboard resource. Valve Watch keeps one small entry (a `data:` address) under **Settings → Dashboards → ⋮ → Resources**, so that the card also appears on a dashboard opened while Home Assistant is still starting. Leave it there; deleting the integration removes it. After an update, open dashboards reload by themselves.
+[Consumption and costs](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md#consumption) and [water and the yearly forecast](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md#water-and-yearly-forecast) need a few more details, which you can add whenever you like.
 
-## Consumption and costs
-
-The **Consumption** tab of the card shows the heating.
-
-<p align="center">
-  <a href="docs/images/card-usage-light.png"><img src="docs/images/card-usage-light.png" alt="Consumption view, light theme" width="360"></a>
-  <a href="docs/images/card-usage-dark.png"><img src="docs/images/card-usage-dark.png" alt="Consumption view, dark theme" width="360"></a>
-</p>
-
-<p align="center"><sub>The screenshots show invented sample data.</sub></p>
-
-1. **Configure → Radiator sizes:** width, height and type of every radiator, or its power from the data sheet.
-2. **Configure → Costs and weather:** your price per kWh, and an outdoor temperature for the weather adjusted comparison.
-3. Type the reading of your heat meter into the card, again after a few days of heating, and from then on whenever you like.
-
-Without meter readings the kWh are a rough estimate. How it works is in [Consumption](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md#consumption).
-
-## Water and yearly forecast
-
-<p align="center">
-  <a href="docs/images/card-water-light.png"><img src="docs/images/card-water-light.png" alt="Water view, light theme" width="360"></a>
-  <a href="docs/images/card-water-dark.png"><img src="docs/images/card-water-dark.png" alt="Water view, dark theme" width="360"></a>
-</p>
-<p align="center">
-  <a href="docs/images/card-year-light.png"><img src="docs/images/card-year-light.png" alt="Forecast view, light theme" width="360"></a>
-  <a href="docs/images/card-year-dark.png"><img src="docs/images/card-year-dark.png" alt="Forecast view, dark theme" width="360"></a>
-</p>
-
-<p align="center"><sub>The screenshots show invented sample data.</sub></p>
-
-Both tabs are off until you set them up:
-
-1. **Configure → Water:** switch it on and enter the price per m³ of water (with waste water), what heating the warm water costs per m³ and the fixed water costs.
-2. **Configure → Yearly forecast:** your monthly advance payment, the other costs on your bill and, from your last bill, the meter readings with the day they were read.
-3. Type today's readings into the card.
-
-The readings of your last bill let the forecast start right away. Details are in [Water and forecast](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md#water-and-yearly-forecast).
+The card loads itself, no dashboard resource needs to be added. After an update, open pages (for example a wall tablet) show **New version available** with a **Reload** button on every card. One tap reloads the page and updates all cards.
 
 ## Design
 
-Click an image to see it large. Choose the design under **Configure → General**, or for a single card with `design:` in the card editor. All screenshots show invented sample data.
+Click an image to see it large. Choose the design in the [settings](#settings), or for a single card with `design:` in the card editor.
 
 ### Classic
 
 The default: a compact list with one bar per room.
 
 <p align="center">
-  <a href="docs/images/card-classic-light.png"><img src="docs/images/card-classic-light.png" alt="Classic design, light theme" width="240"></a>
-  <a href="docs/images/card-classic-dark.png"><img src="docs/images/card-classic-dark.png" alt="Classic design, dark theme" width="240"></a>
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-classic-light.png"><img src="docs/images/card-classic-light.png" alt="Classic design, light theme" width="240"></a>
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-classic-dark.png"><img src="docs/images/card-classic-dark.png" alt="Classic design, dark theme" width="240"></a>
 </p>
 
 ### Modern
@@ -115,26 +79,13 @@ The default: a compact list with one bar per room.
 Every room is a tile with a colored edge: red for a warning, purple for heating while idle, orange for heating, green for a closed valve, grey for off. The state of the house is at the top, and a wide card shows two columns.
 
 <p align="center">
-  <a href="docs/images/card-modern-light.png"><img src="docs/images/card-modern-light.png" alt="Modern design, light theme" width="240"></a>
-  <a href="docs/images/card-modern-dark.png"><img src="docs/images/card-modern-dark.png" alt="Modern design, dark theme" width="240"></a>
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-modern-light.png"><img src="docs/images/card-modern-light.png" alt="Modern design, light theme" width="240"></a>
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-modern-dark.png"><img src="docs/images/card-modern-dark.png" alt="Modern design, dark theme" width="240"></a>
 </p>
-
-### Sorting and meter readings
-
-Tap the sorting button on the card to order the radiators **by room** or **by hand**: choose *My order*, drag the handles with mouse or finger (or use the arrow keys) and tap **Done**. The order is kept by the integration, so phone and computer show the same. **Meter readings** opens all meters on one page, with photos and one Save button.
-
-<p align="center">
-  <a href="docs/images/card-sort-light.png"><img src="docs/images/card-sort-light.png" alt="Moving radiators, light theme" width="360"></a>
-  <a href="docs/images/card-sort-dark.png"><img src="docs/images/card-sort-dark.png" alt="Moving radiators, dark theme" width="360"></a>
-</p>
-<p align="center">
-  <a href="docs/images/card-meters-light.png"><img src="docs/images/card-meters-light.png" alt="Meter readings, light theme" width="360"></a>
-  <a href="docs/images/card-meters-dark.png"><img src="docs/images/card-meters-dark.png" alt="Meter readings, dark theme" width="360"></a>
-</p>
-
-<sub>The screenshots show invented sample data.</sub>
 
 ## Card options
+
+All options of `custom:valve-watch-card` are also in the visual editor.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -147,7 +98,7 @@ Tap the sorting button on the card to order the radiators **by room** or **by ha
 | `sort` | `default` | `default` (as chosen on the card), `room`, `manual` (your own order), `valve` (most open first) or `name` |
 | `entity` | found automatically | The *Heating rooms* sensor, only needed if the card does not find it |
 
-YAML examples are in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/docs/cards.md).
+YAML examples, sorting and the page for the meter readings are described in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/docs/cards.md).
 
 ## Settings
 
@@ -157,7 +108,7 @@ YAML examples are in [Card](https://github.com/Teejay39/Valve-Watch/blob/main/do
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| Language | Automatic | Card and weekly report: automatic (same as Home Assistant), Deutsch or English |
+| Language | Automatic | Card and notifications: automatic (same as Home Assistant), Deutsch or English |
 | Card design | Classic | **Classic** or **Modern**, see [Design](#design) |
 
 ### Notifications
@@ -227,9 +178,9 @@ One room after the other: width, height and type, or the power in W. Without a s
 
 ## More
 
-- [Using Valve Watch](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md): how the valve position is calculated, warnings, limits of the values
-- [Card](https://github.com/Teejay39/Valve-Watch/blob/main/docs/cards.md): YAML, details view, wide cards
-- [Entities and automations](https://github.com/Teejay39/Valve-Watch/blob/main/docs/reference.md)
+- [Using Valve Watch](https://github.com/Teejay39/Valve-Watch/blob/main/docs/usage.md): how the valve position is calculated, consumption and costs, water and forecast, meter readings and photos, warnings, troubleshooting
+- [Card](https://github.com/Teejay39/Valve-Watch/blob/main/docs/cards.md): YAML, sorting, meter readings, details of a room, wide cards
+- [Entities and automations](https://github.com/Teejay39/Valve-Watch/blob/main/docs/reference.md): sensors and an example
 
 ## Contributing
 

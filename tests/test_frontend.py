@@ -1,4 +1,4 @@
-"""Delivery of the card: after an update the browser must load the new file by itself."""
+"""Delivery of the card: after an update a reload must bring the new file."""
 
 import json
 from pathlib import Path

@@ -1,0 +1,102 @@
+"""Texts of the notifications in all languages, and a failure in one of them never stops the others."""
+
+import json
+from pathlib import Path
+import re
+from string import Formatter
+
+import pytest
+
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
+
+from custom_components import valve_watch
+from custom_components.valve_watch.const import CARD_DESIGNS, DOMAIN, LANGUAGES, WEEKDAYS
+from custom_components.valve_watch.config_flow import RADIATOR_TYPES
+from custom_components.valve_watch.report import REMINDER, TEXT, build_reminder, build_report
+
+from .test_integration import BUERO, set_room, setup_entry
+
+COMPONENT = Path(__file__).parent.parent / "custom_components" / DOMAIN
+
+
+@pytest.mark.parametrize("texts", [TEXT, REMINDER])
+def test_same_texts_in_all_languages(texts):
+    """Same keys and placeholders, otherwise a notification fails in one language only."""
+
+    def fields(text):
+        return {name for _, name, _, _ in Formatter().parse(text) if name}
+
+    assert {k: fields(v) for k, v in texts["de"].items()} == {k: fields(v) for k, v in texts["en"].items()}
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_every_option_has_a_text(lang):
+    selector = json.loads((COMPONENT / "translations" / f"{lang}.json").read_text(encoding="utf-8"))["selector"]
+    options = {"language": LANGUAGES, "card_design": CARD_DESIGNS, "radiator_type": RADIATOR_TYPES, "report_day": WEEKDAYS}
+    assert set(selector) == set(options)
+    for key, values in options.items():
+        assert set(selector[key]["options"]) == set(values) and all(selector[key]["options"].values())
+
+
+def usage(change=None, weather=None, cost=None, tips=(), balance=None, calibrated=True):
+    week = {"kwh": 42.5, "cost": cost, "change": change, "change_weather": weather, "rooms": {"a": {"kwh": 30.0}, "b": {"kwh": 0.0}}}
+    return {
+        "periods": {"week": week},
+        "calibrated": calibrated,
+        "rooms": [{"key": "a", "name": "Büro"}, {"key": "b", "name": "Flur"}],
+        "tips": list(tips),
+        "year": None if balance is None else {"year": 2026, "balance": balance},
+    }
+
+
+TIPS = [{"code": "hidden", "room": "a", "percent": 60}, {"code": "top", "room": "a", "percent": 70}, {"code": "more", "percent": 20}]
+
+
+def test_all_hints_are_covered():
+    source = (COMPONENT / "usage.py").read_text(encoding="utf-8")
+    assert set(re.findall(r'"code": "(\w+)"', source)) == {tip["code"] for tip in TIPS}
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_every_kind_of_report_can_be_built(lang):
+    cases = [
+        usage(),
+        usage(calibrated=False),
+        usage(change=12, weather=-3, cost=4.2, tips=TIPS, balance=120.0),
+        usage(change=-12, balance=-80.0),
+        usage(change=0),
+    ]
+    for case in cases:
+        title, message = build_report(case, lang)
+        assert title and "42" in message
+        assert not re.search(r"[{}]|None", title + message), message
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+@pytest.mark.parametrize("year_end", [True, False])
+def test_every_kind_of_reminder_can_be_built(lang, year_end):
+    title, message = build_reminder([("heat", 4000.5), ("warm", 12.0), ("cold", None)], year_end, lang)
+    assert title and len(message.splitlines()) == 5
+    assert not re.search(r"[{}]|None", title + message)
+
+
+@pytest.mark.parametrize("broken", ["build_report", "build_reminder"])
+async def test_one_broken_notification_does_not_stop_the_other(hass: HomeAssistant, freezer, monkeypatch, caplog, broken):
+    def fail(*args):
+        raise KeyError("broken")
+
+    monkeypatch.setattr(valve_watch, broken, fail)
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-02-01 17:58:00+00:00")  # a Sunday and the first of the month: both are due
+    sent = async_mock_service(hass, "notify", "phone")
+    set_room(hass, BUERO, "heizung_buro")
+    await setup_entry(hass, options={"report_notify": "notify.phone", "reminder_notify": "notify.phone"})
+    freezer.move_to("2026-02-01 18:00:00+00:00")
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    expected = "read your meters" if broken == "build_report" else "your heating week"
+    assert [expected in call.data["title"] for call in sent] == [True]
+    assert "could not be sent" in caplog.text
+    caplog.clear()  # the one logged error belongs to this test

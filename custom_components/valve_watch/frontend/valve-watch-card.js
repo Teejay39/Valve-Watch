@@ -5,28 +5,16 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.7.0";
+const FALLBACK_VERSION = "0.7.1";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
-/* ---------------------------------------------------------------- reload after an update
+/* ---------------------------------------------------------------- notice after an update
  * An open page (e.g. a wall tablet) keeps the old card. After every (re)connect the card asks for the
- * version of the integration. If that is newer, the page reloads once, as soon as nobody is disturbed:
- * on the next page change, or after a short pause on the dashboard. */
-const RELOAD_KEY = "valve-watch-reloaded-for";
+ * version of the integration. If that is newer, every card shows a notice. Only its button reloads the page. */
 const liveCards = new Set(); // cards that are on the page right now
+let updateReady = false;
 let watchedConnection = null;
 let versionTimer = null;
-let reloadTimer = null;
-let pendingVersion = null; // newer version the page still has to reload for
-let busyUntil = 0;
-// Typing needs a longer pause than a tap, otherwise somebody who is just looking around would never get the new card
-for (const [type, pause] of [["pointerdown", 2000], ["keydown", 10000]]) {
-  window.addEventListener(type, () => (busyUntil = Math.max(busyUntil, Date.now() + pause)), { capture: true, passive: true });
-}
-// Changing the page is the best moment: nothing is in progress. Home Assistant fires this event on every navigation
-window.addEventListener("location-changed", () => {
-  if (pendingVersion) setTimeout(() => reloadWhenIdle(pendingVersion, true));
-});
 
 function isNewer(a, b) {
   const [x, y] = [a, b].map((v) => String(v || "").split(".").map((n) => parseInt(n, 10) || 0));
@@ -36,49 +24,15 @@ function isNewer(a, b) {
   return false;
 }
 
-/** Already reloaded for this version? Without storage never reload, it could loop forever. */
-function reloadTried(version) {
-  try {
-    return sessionStorage.getItem(RELOAD_KEY) === version;
-  } catch (err) {
-    return true;
-  }
-}
-
-/** Someone is using the page, typing, has a dialog open or edits the dashboard. */
-function reloadDisturbs(navigated) {
-  if (!navigated) {
-    if (![...liveCards].some((card) => card.isConnected)) return true; // another page, e.g. settings
-    if (Date.now() < busyUntil) return true;
-  }
-  if (new URLSearchParams(location.search).has("edit") || history.state?.dialog) return true;
-  let el = document.activeElement;
-  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-  return !!el && (el.isContentEditable || (["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) && el.type !== "checkbox"));
-}
-
-function reloadWhenIdle(version, navigated = false) {
-  clearTimeout(reloadTimer);
-  if (reloadTried(version)) return;
-  pendingVersion = version;
-  if (reloadDisturbs(navigated)) {
-    reloadTimer = setTimeout(() => reloadWhenIdle(version), 3000);
-    return;
-  }
-  try {
-    sessionStorage.setItem(RELOAD_KEY, version);
-  } catch (err) {
-    return;
-  }
-  location.reload();
-}
-
 /** While Home Assistant is still starting it does not know the command yet: ask again a bit later. */
 async function checkVersion(connection, tries = 60) {
   clearTimeout(versionTimer);
   try {
     const { version } = await connection.sendMessagePromise({ type: "valve_watch/version" });
-    if (isNewer(version, VERSION)) reloadWhenIdle(version);
+    if (isNewer(version, VERSION)) {
+      updateReady = true;
+      liveCards.forEach((card) => card.showUpdate());
+    }
   } catch (err) {
     if (tries > 0) versionTimer = setTimeout(() => checkVersion(connection, tries - 1), 5000);
   }
@@ -91,9 +45,31 @@ function watchVersion(connection) {
   checkVersion(connection);
 }
 
+/** The bar at the top of a card, hidden until there is a new version. */
+function updateBar() {
+  const text = document.createElement("span");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.addEventListener("click", () => location.reload());
+  const bar = document.createElement("div");
+  bar.className = "upd";
+  bar.setAttribute("role", "status");
+  bar.hidden = true;
+  bar.append(text, button);
+  bar.label = (t) => {
+    if (!updateReady) return;
+    text.textContent = t.update_available;
+    button.textContent = t.update_reload;
+    bar.hidden = false;
+  };
+  return bar;
+}
+
 const TEXT = {
   de: {
     title: "Valve Watch",
+    update_available: "Neue Version verfügbar",
+    update_reload: "Neu laden",
     heating_of: (n, t) => `${n} von ${t} heizen`,
     hidden_n: (n) => `${n} unbemerkt`,
     warn_n: (n) => `${n} ${n === 1 ? "Warnung" : "Warnungen"}`,
@@ -247,6 +223,8 @@ const TEXT = {
   },
   en: {
     title: "Valve Watch",
+    update_available: "New version available",
+    update_reload: "Reload",
     heating_of: (n, t) => `${n} of ${t} heating`,
     hidden_n: (n) => `${n} hidden`,
     warn_n: (n) => `${n} ${n === 1 ? "warning" : "warnings"}`,
@@ -410,6 +388,11 @@ const STYLE = `
   }
   :host([dark]) { --hc-heat: #e76624; --hc-hidden: #9887ef; }
   ha-card { padding: 16px; overflow: visible; }
+  .upd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; margin-bottom: 10px;
+         border-radius: 8px; font-size: .875rem; color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
+  .upd[hidden] { display: none; }
+  .upd button { font: inherit; font-weight: 500; border: none; border-radius: 16px; min-height: 32px; padding: 4px 14px; cursor: pointer;
+                background: var(--primary-color); color: var(--text-primary-color, #fff); }
   .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
   .top > div { min-width: 0; }
   h2 { margin: 0; font-size: 1.25rem; font-weight: 500; color: var(--primary-text-color); }
@@ -585,6 +568,7 @@ class ValveWatchCard extends HTMLElement {
     this._drag = null;
     this._sortNote = false;
     this._saving = false;
+    this._update = updateBar(); // one element for the life of the card, every render puts it back on top
     this.attachShadow({ mode: "open" });
   }
 
@@ -601,6 +585,7 @@ class ValveWatchCard extends HTMLElement {
 
   connectedCallback() {
     liveCards.add(this);
+    this.showUpdate();
     // Back on the page: a reconnect or a retry may have been missed in the meantime
     if (this._hass) {
       this._histAt = 0;
@@ -614,6 +599,11 @@ class ValveWatchCard extends HTMLElement {
     this._readyOn?.removeEventListener("ready", this._onReady);
     this._readyOn = null;
     this._drag?.(); // the card goes away while a radiator is dragged
+  }
+
+  /** "New version available", also while there is no data or a meter reading is being typed. */
+  showUpdate() {
+    this._update.label(this._t());
   }
 
   _listen() {
@@ -646,6 +636,7 @@ class ValveWatchCard extends HTMLElement {
     const sig = JSON.stringify([data?.state, data?.rooms, data?.design, data?.features, data?.view, data?.due, this._lang()]);
     if (sig !== this._sig) {
       this._sig = sig;
+      this.showUpdate(); // the language may have changed
       this._render();
     }
     if (data && this._needsUsage() && Date.now() - this._usageAt > 60 * 1000) this._loadUsage();
@@ -1289,6 +1280,7 @@ class ValveWatchCard extends HTMLElement {
     }
     const scrolled = this.shadowRoot.querySelector(".u-log")?.scrollTop || 0;
     this.shadowRoot.innerHTML = `<style>${STYLE}${modern ? MODERN_STYLE : ""}</style><ha-card>${modern ? `<div class="vc">${body}</div>` : body}</ha-card><div class="tip"></div>`;
+    this.shadowRoot.querySelector("ha-card").prepend(this._update);
     const log = this.shadowRoot.querySelector(".u-log");
     if (log) log.scrollTop = scrolled;
     this._bind();
@@ -1666,7 +1658,11 @@ function register() {
     window.customCards.push({
       type: "valve-watch-card",
       name: "Valve Watch",
-      description: TEXT.de.description,
+      // read when the card picker opens, so it follows the language of Home Assistant
+      get description() {
+        const lang = document.querySelector("home-assistant")?.hass?.language || navigator.language || "en";
+        return TEXT[lang.toLowerCase().startsWith("de") ? "de" : "en"].description;
+      },
       preview: false,
     });
   }

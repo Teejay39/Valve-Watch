@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 import hashlib
 import logging
@@ -144,18 +145,25 @@ def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
     async def send(now: datetime) -> None:
         if WEEKDAYS[now.weekday()] != day:
             return
-        title, message = build_report(entry.runtime_data.usage(), _language(hass, entry))
-        await _notify(hass, target, title, message, "Weekly report")
+        await _notify(hass, target, "Weekly report", lambda: build_report(entry.runtime_data.usage(), _language(hass, entry)))
 
     entry.async_on_unload(async_track_time_change(hass, send, hour=at.hour, minute=at.minute, second=0))
 
 
-async def _notify(hass: HomeAssistant, target: str, title: str, message: str, what: str) -> None:
-    domain, _, service = target.partition(".")
-    if not hass.services.has_service(domain, service):
-        _LOGGER.warning("%s not sent, the action %s does not exist", what, target)
-        return
-    await hass.services.async_call(domain, service, {"title": title, "message": message})
+async def _notify(hass: HomeAssistant, target: str, what: str, build: Callable[[], tuple[str, str] | None]) -> None:
+    """Build and send one notification. A failure is logged and never stops the others."""
+    try:
+        content = build()
+        if content is None:
+            return
+        domain, _, service = target.partition(".")
+        if not hass.services.has_service(domain, service):
+            _LOGGER.warning("%s not sent, the action %s does not exist", what, target)
+            return
+        title, message = content
+        await hass.services.async_call(domain, service, {"title": title, "message": message})
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("%s could not be sent", what)
 
 
 def _schedule_reminder(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
@@ -170,10 +178,12 @@ def _schedule_reminder(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> Non
         year_end = (now.month, now.day) == (12, 31)
         if now.day != day and not year_end:
             return
-        meters = entry.runtime_data.meters_to_read(now)
-        if meters:
-            title, message = build_reminder(meters, year_end, _language(hass, entry))
-            await _notify(hass, target, title, message, "Meter reminder")
+
+        def build() -> tuple[str, str] | None:
+            meters = entry.runtime_data.meters_to_read(now)
+            return build_reminder(meters, year_end, _language(hass, entry)) if meters else None
+
+        await _notify(hass, target, "Meter reminder", build)
 
     entry.async_on_unload(async_track_time_change(hass, send, hour=at.hour, minute=at.minute, second=0))
 

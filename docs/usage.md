@@ -20,6 +20,21 @@ Heating time is counted per room for today, this week and this month, and how mu
 
 ## Consumption
 
+The **Consumption** tab of the card shows the heating.
+
+<p align="center">
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-usage-light.png"><img src="images/card-usage-light.png" alt="Consumption view, light theme" width="360"></a>
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-usage-dark.png"><img src="images/card-usage-dark.png" alt="Consumption view, dark theme" width="360"></a>
+</p>
+
+<p align="center"><sub>The screenshots show invented sample data.</sub></p>
+
+1. **Configure → Radiator sizes:** width, height and type of every radiator, or its power from the data sheet.
+2. **Configure → Costs and weather:** your price per kWh, and an outdoor temperature for the weather adjusted comparison.
+3. Type the reading of your heat meter into the card, again after a few days of heating, and from then on whenever you like.
+
+Without meter readings the kWh are a rough estimate.
+
 **What is measured.** For every room Valve Watch adds up *valve opening × radiator power × time*. A valve that is 20 % open counts a fifth of a fully open one, and a large radiator counts more than a small one. Without a size a radiator counts with 1000 W.
 
 **What a kWh is.** This sum says how the heat splits between rooms and days, not how many kWh it really was: that depends on the temperature of the heating water. Two readings of your heat meter fix this. The kWh measured between them are shared over the rooms, and the factor found is used until the next reading. Before that a rough factor is used and the card marks the values with ≈.
@@ -39,6 +54,25 @@ Heating time is counted per room for today, this week and this month, and how mu
 - The history starts with version 0.3.0 and is kept for about two years.
 
 ## Water and yearly forecast
+
+<p align="center">
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-water-light.png"><img src="images/card-water-light.png" alt="Water view, light theme" width="360"></a>
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-water-dark.png"><img src="images/card-water-dark.png" alt="Water view, dark theme" width="360"></a>
+</p>
+<p align="center">
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-year-light.png"><img src="images/card-year-light.png" alt="Forecast view, light theme" width="360"></a>
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-year-dark.png"><img src="images/card-year-dark.png" alt="Forecast view, dark theme" width="360"></a>
+</p>
+
+<p align="center"><sub>The screenshots show invented sample data.</sub></p>
+
+Both tabs are off until you set them up:
+
+1. **Configure → Water:** switch it on and enter the price per m³ of water (with waste water), what heating the warm water costs per m³ and the fixed water costs.
+2. **Configure → Yearly forecast:** your monthly advance payment, the other costs on your bill and, from your last bill, the meter readings with the day they were read.
+3. Type today's readings into the card.
+
+The readings of your last bill let the forecast start right away.
 
 **Water.** A water meter only tells the total, so there is no split by room. The use is the difference between two readings; per day and per year it is scaled from that. A year is shown once the readings are at least 30 days apart. Warm water costs the water price plus the price for heating it.
 
@@ -83,3 +117,15 @@ The limits are set under **Configure → Warnings and limits**, see [Settings](h
 - Heating time is counted while Home Assistant runs. Gaps longer than 15 minutes (restart, outage) are not counted.
 - The Sonoff TRVZB does not report where the motor really stands, so the result is the position that was commanded.
 - The timeline needs the history of the sensors (recorder). Without it the timeline is simply hidden.
+
+## Troubleshooting
+
+**The card looks old after an update.** Restart Home Assistant after installing the update. Open dashboards then show **New version available**
+on every card; tap **Reload**. If a card still looks old, reload the page with `Ctrl+Shift+R`
+(in the mobile app: *Settings → Companion app → Debugging → Reset frontend cache*).
+
+**There is an entry of Valve Watch under Settings → Dashboards → ⋮ → Resources.** Leave this small `data:` address there. With it the card also appears on a dashboard
+that is opened while Home Assistant is still starting. Deleting the integration removes it.
+
+**No notification arrives.** Choose your phone under **Settings → Devices & services → Valve Watch → Configure → Notifications**. The meter reminder stays quiet
+if the meters were read in the last days, see [Meter reminder](#meter-reminder).

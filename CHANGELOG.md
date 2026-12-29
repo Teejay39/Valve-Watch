@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1
+
+- **Changed:** Open pages no longer reload by themselves after an update. Every card shows **New version available** with a **Reload** button; one tap updates all cards. The button shows up from the next update on: pages still running 0.7.0 reload by themselves one last time.
+- **Changed:** If the weekly report or the meter reminder cannot be put together or sent, the log now says which one it was, and the other one is still sent.
+- **Fixed:** The description of the card in the card picker was always German. It now follows the language of Home Assistant.
+- **Changed:** The installation guide uses the Marketplace, the new name of HACS since Home Assistant 2026.11, with a button that opens Valve Watch directly. The README is shorter and built like the one of Task Board; consumption, water and meter readings are explained in the guides.
+
 ## 0.7.0
 
 - **Changed: a much tidier card.** Each radiator is one short line with temperature, target and valve opening. A second line only appears when it heats or something is wrong. The 24 hour history moved into the details: tap a radiator.
