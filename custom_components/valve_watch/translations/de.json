@@ -214,7 +214,7 @@
         "name": "Heizdauer Monat"
       },
       "hidden_today": {
-        "name": "Unbemerkt geheizt heute"
+        "name": "Im Leerlauf geheizt heute"
       },
       "heating_rooms": {
         "name": "Heizende Räume"
@@ -243,7 +243,7 @@
         "name": "Heizt wirklich"
       },
       "hidden": {
-        "name": "Heizt trotz Idle"
+        "name": "Heizt im Leerlauf"
       },
       "problem": {
         "name": "Warnung"

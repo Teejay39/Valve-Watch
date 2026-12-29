@@ -12,11 +12,11 @@ Sonoff TRVZB valves driven by your own controller are set through `valve_opening
 | idle | `100 − valve_closing_degree` |
 | off | 0 % |
 
-A room counts as **heating while idle** when the valve is open although the thermostat says idle. That is exactly the case that the thermostat's own display hides.
+A valve can stay a little open while the thermostat says idle, for example when your controller sets the closing degree below 100 % so that a room does not cool down and then heat up hard again. Valve Watch counts this as heating, because warm water flows. It is not a fault and gives no warning. A valve that stays open although the target is reached is still reported.
 
 ## Heating time
 
-Heating time is counted per room for today, this week and this month, and how much of it was hidden. The counters survive restarts and also exist as [sensors](https://github.com/Teejay39/Valve-Watch/blob/main/docs/reference.md).
+Heating time is counted per room for today, this week and this month, and how much of it while the thermostat said idle. The counters survive restarts and also exist as [sensors](https://github.com/Teejay39/Valve-Watch/blob/main/docs/reference.md).
 
 ## Consumption
 

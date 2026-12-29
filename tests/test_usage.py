@@ -113,7 +113,7 @@ def test_tips():
     book(ledger, 0, "a", hours=3, hidden=2)
     book(ledger, 0, "b", hours=0.5)
     codes = {(t["code"], t["room"]) for t in ledger.tips(NOW.date(), ROOMS)}
-    assert codes == {("hidden", "a"), ("top", "a")}
+    assert codes == {("top", "a")}  # heating while idle can be wanted, no hint for it
 
 
 def test_radiator_watts():
@@ -129,7 +129,7 @@ def test_old_days_are_dropped():
     assert list(ledger.days) == [NOW.date().isoformat()]
 
 
-@pytest.mark.parametrize(("language", "word"), [("de", "Diese Woche: 1,0 kWh"), ("en", "This week: 1.0 kWh")])
+@pytest.mark.parametrize(("language", "word"), [("de", "100 %  Büro"), ("en", "100 %  Büro")])
 def test_report(language, word):
     ledger = Ledger()
     book(ledger, 0, hours=2, opening=1, hidden=2)
@@ -140,5 +140,5 @@ def test_report(language, word):
         "tips": ledger.tips(NOW.date(), ["a"]),
     }
     title, message = build_report(usage, language)
-    assert title.startswith("Valve Watch")
-    assert word in message and "Büro" in message
+    assert title in ("Deine Heizwoche", "Your heating week")
+    assert word in message and "kWh" not in message.split("\n\n")[0]

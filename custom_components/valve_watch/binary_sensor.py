@@ -37,7 +37,7 @@ ROOM_BINARY_SENSORS: tuple[HeatBinaryDescription, ...] = (
     HeatBinaryDescription(
         key="hidden",
         translation_key="hidden",
-        icon="mdi:eye-off-outline",
+        icon="mdi:valve-open",
         value_fn=lambda r: r.hidden,
     ),
     HeatBinaryDescription(

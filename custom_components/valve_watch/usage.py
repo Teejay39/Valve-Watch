@@ -280,10 +280,6 @@ class Ledger:
         week = [today - timedelta(days=i) for i in range(7)]
         now = self.totals_for(week, rooms)
         tips: list[dict[str, Any]] = []
-        for room, values in now["rooms"].items():
-            if values["hidden_min"] >= 60 and values["hidden_min"] >= values["heat_min"] / 2:
-                share = round(100 * values["hidden_min"] / values["heat_min"])
-                tips.append({"code": "hidden", "room": room, "percent": share})
         if len(rooms) > 1 and now["kwh"] > 0:
             room, values = max(now["rooms"].items(), key=lambda item: item[1]["kwh"])
             share = round(100 * values["kwh"] / now["kwh"])

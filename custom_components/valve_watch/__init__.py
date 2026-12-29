@@ -19,7 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
     CARD_SORTS,
@@ -134,6 +134,14 @@ def _language(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> str:
     return hass.config.language if language == DEFAULT_LANGUAGE else language
 
 
+def _is_android_app(hass: HomeAssistant, target: str) -> bool:
+    """Whether the notify action belongs to a phone with the Android companion app."""
+    return any(
+        entry.data.get("os_name") == "Android" and target == f"notify.mobile_app_{slugify(entry.data.get('device_name', ''))}"
+        for entry in hass.config_entries.async_entries("mobile_app")
+    )
+
+
 def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
     """Send the weekly report if a notify action is chosen."""
     target = entry.options.get(OPT_REPORT_TARGET)
@@ -145,12 +153,25 @@ def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
     async def send(now: datetime) -> None:
         if WEEKDAYS[now.weekday()] != day:
             return
-        await _notify(hass, target, "Weekly report", lambda: build_report(entry.runtime_data.usage(), _language(hass, entry)))
+        android = _is_android_app(hass, target)
+        # orange radiator in front of the message, only the Android app knows these
+        data = {"color": "#ea7a1f", "notification_icon": "mdi:radiator"} if android else None
+
+        def build() -> tuple[str, str]:
+            return build_report(entry.runtime_data.usage(), _language(hass, entry), rich=android)
+
+        await _notify(hass, target, "Weekly report", build, data)
 
     entry.async_on_unload(async_track_time_change(hass, send, hour=at.hour, minute=at.minute, second=0))
 
 
-async def _notify(hass: HomeAssistant, target: str, what: str, build: Callable[[], tuple[str, str] | None]) -> None:
+async def _notify(
+    hass: HomeAssistant,
+    target: str,
+    what: str,
+    build: Callable[[], tuple[str, str] | None],
+    data: dict[str, str] | None = None,
+) -> None:
     """Build and send one notification. A failure is logged and never stops the others."""
     try:
         content = build()
@@ -161,7 +182,10 @@ async def _notify(hass: HomeAssistant, target: str, what: str, build: Callable[[
             _LOGGER.warning("%s not sent, the action %s does not exist", what, target)
             return
         title, message = content
-        await hass.services.async_call(domain, service, {"title": title, "message": message})
+        payload: dict[str, Any] = {"title": title, "message": message}
+        if data:
+            payload["data"] = data
+        await hass.services.async_call(domain, service, payload)
     except Exception:  # noqa: BLE001
         _LOGGER.exception("%s could not be sent", what)
 

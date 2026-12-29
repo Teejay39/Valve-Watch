@@ -6,7 +6,7 @@
 </picture>
 
 A card for your Home Assistant dashboard that shows how much each radiator **really** heats.
-If you drive Sonoff TRVZB valves with your own controller, the thermostat often says *idle* while the valve is still partly open.
+If you drive Sonoff TRVZB valves with your own controller, for example to keep rooms at a steady temperature with a slightly open valve, the thermostat often says *idle* while warm water still flows.
 Valve Watch works out the real valve position, counts the heating time, warns you when something looks wrong and shows what every room uses.
 The card and the notifications are available in **English and German**.
 
@@ -16,7 +16,7 @@ The card and the notifications are available in **English and German**.
 
 ## Features
 
-- **Real valve opening per room**, next to what the thermostat says, and a badge for rooms that **heat while idle**
+- **Real valve opening per room**, next to what the thermostat says, also while it says idle
 - **Heating time** for today, this week and this month, and a **timeline** of the last 24 hours
 - **Warnings:** window open, target reached but valve still open, no temperature rise, battery low, thermostat offline
 - **Consumption and costs** per room and for the whole home, compared with last week and last month, also weather adjusted
@@ -76,7 +76,7 @@ The default: a compact list with one bar per room.
 
 ### Modern
 
-Every room is a tile with a colored edge: red for a warning, purple for heating while idle, orange for heating, green for a closed valve, grey for off. The state of the house is at the top, and a wide card shows two columns.
+Every room is a tile with a colored edge: red for a warning, orange for heating, green for a closed valve, grey for off. The state of the house is at the top, and a wide card shows two columns.
 
 <p align="center">
   <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-modern-light.png"><img src="docs/images/card-modern-light.png" alt="Modern design, light theme" width="240"></a>

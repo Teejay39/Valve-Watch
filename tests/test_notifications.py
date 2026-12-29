@@ -9,12 +9,12 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
 from custom_components import valve_watch
 from custom_components.valve_watch.const import CARD_DESIGNS, DOMAIN, LANGUAGES, WEEKDAYS
 from custom_components.valve_watch.config_flow import RADIATOR_TYPES
-from custom_components.valve_watch.report import REMINDER, TEXT, build_reminder, build_report
+from custom_components.valve_watch.report import REMINDER, TEXT, build_reminder, build_report, short_names
 
 from .test_integration import BUERO, set_room, setup_entry
 
@@ -51,7 +51,7 @@ def usage(change=None, weather=None, cost=None, tips=(), balance=None, calibrate
     }
 
 
-TIPS = [{"code": "hidden", "room": "a", "percent": 60}, {"code": "top", "room": "a", "percent": 70}, {"code": "more", "percent": 20}]
+TIPS = [{"code": "top", "room": "a", "percent": 70}, {"code": "more", "percent": 20}]
 
 
 def test_all_hints_are_covered():
@@ -69,9 +69,40 @@ def test_every_kind_of_report_can_be_built(lang):
         usage(change=0),
     ]
     for case in cases:
-        title, message = build_report(case, lang)
-        assert title and "42" in message
-        assert not re.search(r"[{}]|None", title + message), message
+        for rich in (False, True):
+            title, message = build_report(case, lang, rich)
+            assert title and ("42" in title if case["calibrated"] else "71 %" in message)
+            assert not re.search(r"[{}]|None", title + message), message
+            assert ("<b>" in message) == rich and ("\n" in message) != rich
+
+
+def test_report_is_short_and_repeats_nothing():
+    case = usage(cost=0.62, balance=120.0)
+    case["rooms"] = [{"key": "a", "name": "Heizung Küche"}, {"key": "b", "name": "Heizung <Flur>"}]
+    case["periods"]["week"]["rooms"]["b"]["kwh"] = 12.5
+    title, message = build_report(case, "de", rich=True)
+    assert title == "Heizwoche: 42,5 kWh · ca. 0,62 €"
+    assert "&lt;Flur&gt;" in message
+    assert "Heizung " not in message and "Küche" in message and message.count("<br><br>") == 1
+
+
+def test_names_stay_when_shortening_would_mix_them_up():
+    assert short_names([{"key": "a", "name": "Heizung Bad"}, {"key": "b", "name": "Thermostat Bad"}]) == {"a": "Heizung Bad", "b": "Thermostat Bad"}
+
+
+@pytest.mark.parametrize(("os_name", "rich"), [("Android", True), ("iOS", False)])
+async def test_html_only_for_the_android_app(hass: HomeAssistant, freezer, os_name, rich):
+    MockConfigEntry(domain="mobile_app", data={"device_name": "Pixel von Till", "os_name": os_name}).add_to_hass(hass)
+    await hass.config.async_set_time_zone("UTC")
+    freezer.move_to("2026-02-01 17:58:00+00:00")
+    sent = async_mock_service(hass, "notify", "mobile_app_pixel_von_till")
+    set_room(hass, BUERO, "heizung_buro")
+    await setup_entry(hass, options={"report_notify": "notify.mobile_app_pixel_von_till"})
+    freezer.move_to("2026-02-01 18:00:00+00:00")
+    async_fire_time_changed(hass, dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert ("data" in sent[0].data) == rich
+    assert ("<small>" in sent[0].data["message"]) == rich
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
@@ -96,7 +127,7 @@ async def test_one_broken_notification_does_not_stop_the_other(hass: HomeAssista
     freezer.move_to("2026-02-01 18:00:00+00:00")
     async_fire_time_changed(hass, dt_util.utcnow())
     await hass.async_block_till_done()
-    expected = "read your meters" if broken == "build_report" else "your heating week"
+    expected = "read your meters" if broken == "build_report" else "Your heating week"
     assert [expected in call.data["title"] for call in sent] == [True]
     assert "could not be sent" in caplog.text
     caplog.clear()  # the one logged error belongs to this test

@@ -78,7 +78,7 @@ ROOM_SENSORS: tuple[HeatSensorDescription, ...] = (
     HeatSensorDescription(
         key="hidden_today",
         translation_key="hidden_today",
-        icon="mdi:eye-off-outline",
+        icon="mdi:valve-open",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
         state_class=SensorStateClass.TOTAL_INCREASING,
