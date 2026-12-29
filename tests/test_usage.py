@@ -113,7 +113,7 @@ def test_tips():
     book(ledger, 0, "a", hours=3, hidden=2)
     book(ledger, 0, "b", hours=0.5)
     codes = {(t["code"], t["room"]) for t in ledger.tips(NOW.date(), ROOMS)}
-    assert codes == {("hidden", "a"), ("top", "a")}
+    assert codes == {("top", "a")}  # heating while idle can be wanted, no hint for it
 
 
 def test_radiator_watts():
@@ -129,7 +129,7 @@ def test_old_days_are_dropped():
     assert list(ledger.days) == [NOW.date().isoformat()]
 
 
-@pytest.mark.parametrize(("language", "word"), [("de", "Diese Woche: 1,0 kWh"), ("en", "This week: 1.0 kWh")])
+@pytest.mark.parametrize(("language", "word"), [("de", "Büro 100 %"), ("en", "Büro 100 %")])
 def test_report(language, word):
     ledger = Ledger()
     book(ledger, 0, hours=2, opening=1, hidden=2)
@@ -140,5 +140,14 @@ def test_report(language, word):
         "tips": ledger.tips(NOW.date(), ["a"]),
     }
     title, message = build_report(usage, language)
-    assert title.startswith("Valve Watch")
-    assert word in message and "Büro" in message
+    assert title in ("Deine Heizwoche", "Your heating week")
+    assert word in message and "kWh" not in message.split("\n\n")[0]
+
+
+def test_comfort_needs_enough_time_and_keeps_the_largest_miss():
+    ledger = Ledger()
+    ledger.add_comfort(NOW, "a", 3600, 3600, 0, 0)
+    assert ledger.comfort(NOW.date(), ["a"]) == {}
+    ledger.add_comfort(NOW - timedelta(days=1), "a", 6 * 3600, 3 * 3600, 2.14, 0)
+    ledger.add_comfort(NOW - timedelta(days=8), "a", 6 * 3600, 0, 5.0, 0)  # too old
+    assert ledger.comfort(NOW.date(), ["a", "b"]) == {"a": {"held": 57, "cold": 2.1, "warm": 0}}

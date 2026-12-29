@@ -108,7 +108,7 @@ async def test_weekly_report_is_sent(hass: HomeAssistant, freezer):
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize(("language", "title"), [("de", "deine Heizwoche"), ("en", "your heating week"), ("auto", "your heating week")])
+@pytest.mark.parametrize(("language", "title"), [("de", "Deine Heizwoche"), ("en", "Your heating week"), ("auto", "Your heating week")])
 async def test_weekly_report_language(hass: HomeAssistant, freezer, language, title):
     await hass.config.async_set_time_zone("UTC")
     freezer.move_to("2026-01-18 17:58:00+00:00")  # Sunday

@@ -5,7 +5,7 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.7.1";
+const FALLBACK_VERSION = "0.7.2";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- notice after an update
@@ -71,7 +71,6 @@ const TEXT = {
     update_available: "Neue Version verfügbar",
     update_reload: "Neu laden",
     heating_of: (n, t) => `${n} von ${t} heizen`,
-    hidden_n: (n) => `${n} unbemerkt`,
     warn_n: (n) => `${n} ${n === 1 ? "Warnung" : "Warnungen"}`,
     all_quiet: "Alles ruhig",
     heating_n: (n) => `${n} ${n === 1 ? "heizt" : "heizen"}`,
@@ -81,7 +80,6 @@ const TEXT = {
     action_unknown: "unbekannt",
     thermostat_says: "Thermostat",
     valve_open: (p) => `Ventil ${p} % offen`,
-    hidden_label: "Heizt trotz Leerlauf",
     valve_real: "Ventil tatsächlich",
     angles: "Winkel",
     angle_values: (o, c) => `öffnen ${o} % · schließen ${c} %`,
@@ -115,7 +113,7 @@ const TEXT = {
     today: "heute",
     week: "Woche",
     month: "Monat",
-    hidden_today: "Unbemerkt heute",
+    hidden_today: "Im Leerlauf heute",
     battery: "Batterie",
     window: "Fenster",
     window_open: "offen",
@@ -128,7 +126,6 @@ const TEXT = {
     now: "jetzt",
     hours_ago: (h) => `vor ${h} h`,
     tip_avg: (a) => `Ø ${a} %`,
-    tip_hidden: "überwiegend unbemerkt",
     tip_nodata: "keine Daten",
     no_entity:
       "Valve Watch nicht gefunden. Ist die Integration eingerichtet? Sonst in der Karte `entity:` angeben (sensor.valve_watch_heizende_raume o. ä.).",
@@ -196,7 +193,6 @@ const TEXT = {
     outdoor: (t) => `außen Ø ${t} °C`,
     by_room: "Nach Räumen",
     tips: "Tipps",
-    tip_room_hidden: (r, p) => `${r}: ${p} % der Heizzeit unbemerkt. Schließwinkel prüfen.`,
     tip_room_top: (r, p) => `${r} braucht ${p} % der Wärme.`,
     tip_more: (p) => `Auch wetterbereinigt ${p} % mehr als in den 7 Tagen davor.`,
     tip_sizes: "Für eine bessere Verteilung die Heizkörpergrößen in den Einstellungen eintragen.",
@@ -226,7 +222,6 @@ const TEXT = {
     update_available: "New version available",
     update_reload: "Reload",
     heating_of: (n, t) => `${n} of ${t} heating`,
-    hidden_n: (n) => `${n} hidden`,
     warn_n: (n) => `${n} ${n === 1 ? "warning" : "warnings"}`,
     all_quiet: "All quiet",
     heating_n: (n) => `${n} heating`,
@@ -236,7 +231,6 @@ const TEXT = {
     action_unknown: "unknown",
     thermostat_says: "Thermostat",
     valve_open: (p) => `valve ${p} % open`,
-    hidden_label: "Heating while idle",
     valve_real: "Valve actual",
     angles: "Degrees",
     angle_values: (o, c) => `opening ${o} % · closing ${c} %`,
@@ -270,7 +264,7 @@ const TEXT = {
     today: "today",
     week: "week",
     month: "month",
-    hidden_today: "Hidden today",
+    hidden_today: "While idle today",
     battery: "Battery",
     window: "Window",
     window_open: "open",
@@ -283,7 +277,6 @@ const TEXT = {
     now: "now",
     hours_ago: (h) => `${h} h ago`,
     tip_avg: (a) => `avg ${a} %`,
-    tip_hidden: "mostly hidden",
     tip_nodata: "no data",
     no_entity:
       "Valve Watch not found. Is the integration set up? Otherwise set `entity:` in the card (sensor.valve_watch_heating_rooms or similar).",
@@ -351,7 +344,6 @@ const TEXT = {
     outdoor: (t) => `outdoors avg ${t} °C`,
     by_room: "By room",
     tips: "Hints",
-    tip_room_hidden: (r, p) => `${r}: ${p} % of the heating time unnoticed. Check the closing degree.`,
     tip_room_top: (r, p) => `${r} takes ${p} % of the heat.`,
     tip_more: (p) => `Even weather adjusted ${p} % more than in the 7 days before.`,
     tip_sizes: "Enter the radiator sizes in the settings for a better split.",
@@ -381,12 +373,12 @@ const TEXT = {
 const STYLE = `
   :host {
     --hc-heat: #f47230;
-    --hc-hidden: #6a4ce2;
+   
     --hc-warn: var(--warning-color, #ffa600);
     --hc-track: var(--divider-color, rgba(127,127,127,.25));
     display: block;
   }
-  :host([dark]) { --hc-heat: #e76624; --hc-hidden: #9887ef; }
+  :host([dark]) { --hc-heat: #e76624; }
   ha-card { padding: 16px; overflow: visible; }
   .upd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; margin-bottom: 10px;
          border-radius: 8px; font-size: .875rem; color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-color) 18%, transparent); }
@@ -402,7 +394,6 @@ const STYLE = `
           border: 1px solid var(--hc-track); font-size: .8125rem; color: var(--primary-text-color); white-space: nowrap; }
   .chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .chip.heat i { background: var(--hc-heat); }
-  .chip.hidden i { background: var(--hc-hidden); }
   .chip.warn i { background: var(--hc-warn); }
   .chip.quiet i { background: var(--secondary-text-color); opacity: .5; }
   .btn { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; min-height: 32px;
@@ -418,7 +409,6 @@ const STYLE = `
   .room { --c: var(--success-color, #43a047); }
   .room + .room { border-top: 1px solid var(--hc-track); }
   .room.heat { --c: var(--hc-heat); }
-  .room.hidden { --c: var(--hc-hidden); }
   .room.warn { --c: var(--hc-warn); }
   .room.off { --c: var(--disabled-text-color, #9e9e9e); }
   .head { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; align-items: center; gap: 0 10px;
@@ -434,7 +424,6 @@ const STYLE = `
   .warnmark { --mdc-icon-size: 16px; color: var(--hc-warn); vertical-align: -3px; margin-left: 6px; }
   .bar { display: block; height: 4px; border-radius: 2px; background: var(--hc-track); margin-top: 4px; overflow: hidden; }
   .bar i { display: block; height: 100%; border-radius: 2px; background: var(--hc-heat); min-width: 0; transition: width .4s; }
-  .bar.hidden i { background: var(--hc-hidden); }
   .handle { all: unset; justify-self: end; align-self: stretch; display: flex; align-items: center; justify-content: center; width: 48px;
             cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; color: var(--secondary-text-color); }
   .edit .head { cursor: default; padding-right: 0; }
@@ -443,7 +432,6 @@ const STYLE = `
   .strip { display: flex; align-items: flex-end; gap: 2px; height: 24px; margin-top: 6px; }
   .strip b { flex: 1 1 0; min-width: 0; border-radius: 2px 2px 0 0; background: var(--hc-track); height: 2px; }
   .strip b.heat { background: var(--hc-heat); }
-  .strip b.hid { background: var(--hc-hidden); }
   .strip b.nodata { opacity: .4; height: 1px; }
   .strip b:hover { outline: 2px solid var(--primary-text-color); outline-offset: 1px; }
   .axis { display: flex; justify-content: space-between; font-size: .6875rem; color: var(--secondary-text-color); margin-top: 2px; }
@@ -704,7 +692,7 @@ class ValveWatchCard extends HTMLElement {
   async _loadHistory() {
     if (this._histBusy || this._config?.show_timeline === false || !this._hass?.callWS) return;
     const rooms = this._data()?.rooms || [];
-    const ids = [...new Set(rooms.flatMap((r) => [r.valve_entity, r.hidden_entity]).filter(Boolean))];
+    const ids = [...new Set(rooms.map((r) => r.valve_entity).filter(Boolean))];
     if (!ids.length) return;
     this._histBusy = true;
     clearTimeout(this._histTimer);
@@ -777,17 +765,15 @@ class ValveWatchCard extends HTMLElement {
     return { sum, cov, size };
   }
 
-  static buckets(valve, hidden, start, end, n) {
+  static buckets(valve, start, end, n) {
     const v = ValveWatchCard.integrate(valve, start, end, n, (s) => {
       const x = parseFloat(s);
       return Number.isFinite(x) ? x : null;
     });
-    const h = ValveWatchCard.integrate(hidden, start, end, n, (s) => (s === "on" ? 1 : s === "off" ? 0 : null));
     return v.sum.map((sum, i) => {
       const covered = v.cov[i] > 0;
       const avg = covered ? sum / v.cov[i] : null;
-      const share = h.cov[i] > 0 ? h.sum[i] / h.cov[i] : 0;
-      return { from: start + i * v.size, to: start + (i + 1) * v.size, avg, hidden: avg > 0 && share >= 0.5 };
+      return { from: start + i * v.size, to: start + (i + 1) * v.size, avg };
     });
   }
 
@@ -872,7 +858,6 @@ class ValveWatchCard extends HTMLElement {
       .join("");
 
     const tips = u.tips.map((tip) => {
-      if (tip.code === "hidden") return t.tip_room_hidden(names[tip.room], tip.percent);
       if (tip.code === "top") return t.tip_room_top(names[tip.room], tip.percent);
       return t.tip_more(tip.percent);
     });
@@ -1289,19 +1274,17 @@ class ValveWatchCard extends HTMLElement {
   _header(data, view, modern) {
     const t = this._t();
     const heating = data.rooms.filter((r) => r.heating).length;
-    const hidden = data.rooms.filter((r) => r.hidden).length;
     const warns = data.rooms.reduce((s, r) => s + r.warnings.length, 0);
     let summary = "";
     if (view === "now" && this._edit) summary = `<span class="meta">${esc(t.drag_hint)}</span>`;
     else if (view === "now" && modern) {
-      const parts = [t.heating_of(heating, data.total), hidden ? t.hidden_n(hidden) : "", warns ? t.warn_n(warns) : ""];
+      const parts = [t.heating_of(heating, data.total), warns ? t.warn_n(warns) : ""];
       summary = `<span class="meta">${esc(parts.filter(Boolean).join(" · "))}</span>`;
     } else if (view === "now") {
       summary = `<div class="chips">${[
         `<span class="chip heat"><i></i>${esc(t.heating_of(heating, data.total))}</span>`,
-        hidden ? `<span class="chip hidden"><i></i>${esc(t.hidden_n(hidden))}</span>` : "",
         warns ? `<span class="chip warn"><i></i>${esc(t.warn_n(warns))}</span>` : "",
-        !hidden && !warns ? `<span class="chip quiet"><i></i>${esc(t.all_quiet)}</span>` : "",
+        !warns ? `<span class="chip quiet"><i></i>${esc(t.all_quiet)}</span>` : "",
       ].join("")}</div>`;
     }
     const meters =
@@ -1351,11 +1334,10 @@ class ValveWatchCard extends HTMLElement {
     const t = this._t();
     const open = !this._edit && this._open.has(r.key);
     const off = r.mode === "off" || r.available === false;
-    const state = r.warnings.length ? "warn" : off ? "off" : r.hidden ? "hidden" : r.heating ? "heat" : "ok";
+    const state = r.warnings.length ? "warn" : off ? "off" : r.heating ? "heat" : "ok";
     const pct = r.pct === null || r.pct === undefined ? null : r.pct;
     // only what needs attention gets a second line
     const status = [];
-    if (r.hidden) status.push(t.hidden_label);
     if (r.warnings.length) status.push(...r.warnings.map((code) => t["w_" + code] || code));
     else if (r.available === false) status.push(t.offline);
     else if (r.mode === "off") status.push(t.action_off);
@@ -1372,7 +1354,7 @@ class ValveWatchCard extends HTMLElement {
       return `<div class="room ${state}" data-key="${esc(r.key)}"><div class="head">${inner}<button class="handle" aria-label="${esc(t.drag(r.name))}"><ha-icon icon="mdi:drag-horizontal-variant"></ha-icon></button></div></div>`;
     return `<div class="room ${state} ${open ? "open" : ""}" data-key="${esc(r.key)}">
       <button class="head" aria-expanded="${open}">${inner}
-        <span class="pct">${pct === null ? "–" : pct + " %"}<span class="bar ${r.hidden ? "hidden" : ""}" role="img" aria-label="${esc(t.valve_real)} ${pct ?? "–"} %"><i style="width:${pct ?? 0}%"></i></span></span>
+        <span class="pct">${pct === null ? "–" : pct + " %"}<span class="bar" role="img" aria-label="${esc(t.valve_real)} ${pct ?? "–"} %"><i style="width:${pct ?? 0}%"></i></span></span>
       </button>
       <div class="detail">${open ? this._detail(r) + this._strip(r) : ""}</div>
     </div>`;
@@ -1385,16 +1367,16 @@ class ValveWatchCard extends HTMLElement {
     const n = 48;
     const series = h.series[r.valve_entity];
     if (!series || !series.length) return "";
-    const buckets = ValveWatchCard.buckets(series, h.series[r.hidden_entity] || [], h.start, h.end, n);
+    const buckets = ValveWatchCard.buckets(series, h.start, h.end, n);
     const locale = this._lang();
     const clock = (ms) => new Date(ms).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     const bars = buckets
       .map((b, i) => {
         const tip =
           `${clock(b.from)}–${clock(b.to)} · ` +
-          (b.avg === null ? t.tip_nodata : t.tip_avg(this._num(b.avg, 0)) + (b.hidden ? " · " + t.tip_hidden : ""));
+          (b.avg === null ? t.tip_nodata : t.tip_avg(this._num(b.avg, 0)));
         const height = b.avg === null ? 1 : b.avg > 0 ? Math.max(2, Math.round((b.avg / 100) * 24)) : 2;
-        const cls = b.avg === null ? "nodata" : b.avg > 0 ? (b.hidden ? "hid" : "heat") : "";
+        const cls = b.avg === null ? "nodata" : b.avg > 0 ? "heat" : "";
         return `<b class="${cls}" style="height:${height}px" data-tip="${esc(tip)}"></b>`;
       })
       .join("");

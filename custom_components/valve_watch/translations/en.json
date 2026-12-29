@@ -214,7 +214,7 @@
         "name": "Heating time month"
       },
       "hidden_today": {
-        "name": "Hidden heating today"
+        "name": "Heating while idle today"
       },
       "heating_rooms": {
         "name": "Heating rooms"

@@ -26,6 +26,7 @@ MAX_LOG = 10000  # entries of the reading log, years even with three daily meter
 ROOM_TEMPERATURE = 20.0
 HEATING_LIMIT = 15.0
 CHART_DAYS = 14
+MIN_COMFORT_S = 6 * 3600  # less than this says nothing about how well a room is regulated
 
 PERIODS = ("day", "week", "month")
 
@@ -138,6 +139,16 @@ class Ledger:
         values[2] += hidden_s
         self.totals[room] = self.totals.get(room, 0.0) + units
         self.energy_total += units * self.current_factor
+
+    def add_comfort(self, now: datetime, room: str, judged_s: float, held_s: float, cold: float, warm: float) -> None:
+        """Book how well one room held its target since the last update."""
+        if judged_s <= 0:
+            return
+        values = self._day(now.date()).setdefault("comfort", {}).setdefault(room, [0.0, 0.0, 0.0, 0.0])
+        values[0] += judged_s
+        values[1] += held_s
+        values[2] = max(values[2], cold)
+        values[3] = max(values[3], warm)
 
     def add_temperature(self, now: datetime, temperature: float) -> None:
         day = self._day(now.date())
@@ -275,15 +286,27 @@ class Ledger:
             )
         return out
 
+    def comfort(self, today: date, rooms: list[str]) -> dict[str, dict[str, float]]:
+        """Share of the last seven days each room was on target, and its largest misses."""
+        week = [self.days.get((today - timedelta(days=i)).isoformat(), {}) for i in range(7)]
+        result: dict[str, dict[str, float]] = {}
+        for room in rooms:
+            values = [day["comfort"][room] for day in week if room in day.get("comfort", {})]
+            judged = sum(v[0] for v in values)
+            if judged < MIN_COMFORT_S:
+                continue
+            result[room] = {
+                "held": int(100 * sum(v[1] for v in values) / judged),
+                "cold": round(max(v[2] for v in values), 1),
+                "warm": round(max(v[3] for v in values), 1),
+            }
+        return result
+
     def tips(self, today: date, rooms: list[str]) -> list[dict[str, Any]]:
         """Hints from the last seven days. The card and the report put them into words."""
         week = [today - timedelta(days=i) for i in range(7)]
         now = self.totals_for(week, rooms)
         tips: list[dict[str, Any]] = []
-        for room, values in now["rooms"].items():
-            if values["hidden_min"] >= 60 and values["hidden_min"] >= values["heat_min"] / 2:
-                share = round(100 * values["hidden_min"] / values["heat_min"])
-                tips.append({"code": "hidden", "room": room, "percent": share})
         if len(rooms) > 1 and now["kwh"] > 0:
             room, values = max(now["rooms"].items(), key=lambda item: item[1]["kwh"])
             share = round(100 * values["kwh"] / now["kwh"])

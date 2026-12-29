@@ -10,7 +10,7 @@ For every room:
 | --- | --- |
 | `sensor.<room>_valve_actual` | Real valve opening in %. Attributes show the source, both angles, thermostat state and temperatures |
 | `sensor.<room>_heating_time_today` / `_week` / `_month` | Heating time in minutes |
-| `sensor.<room>_hidden_heating_today` | Heating while idle today, in minutes |
+| `sensor.<room>_heating_while_idle_today` | Heating while idle today, in minutes. Installations from before 0.7.2 keep `_hidden_heating_today` |
 | `sensor.<room>_heating_energy_today` | Estimated energy today in kWh |
 | `binary_sensor.<room>_really_heating` | On while the valve is open |
 | `binary_sensor.<room>_heating_while_idle` | On while the valve is open although the thermostat says idle |

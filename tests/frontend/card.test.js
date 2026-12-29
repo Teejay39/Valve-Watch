@@ -71,12 +71,11 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const start = 0, end = 4000, n = 4;
   const b = Card.buckets(
     [{ t: 0, v: "0" }, { t: 1500, v: "50" }, { t: 3000, v: "unavailable" }],
-    [{ t: 0, v: "off" }, { t: 1500, v: "on" }],
     start, end, n
   );
   ck("bucket 0 avg 0", b[0].avg === 0);
   ck("bucket 1 half/half = 25", Math.abs(b[1].avg - 25) < 1e-9);
-  ck("bucket 2 avg 50 & hidden", b[2].avg === 50 && b[2].hidden === true);
+  ck("bucket 2 avg 50", b[2].avg === 50);
   ck("bucket 3 unavailable = no data", b[3].avg === null);
   ck("parse minimal history", Card.parseHistory({ a: [{ s: "1", lu: 10 }, { state: "2", last_updated: "2026-01-01T00:00:00Z" }] }).a.length === 2);
   ck("window customCards", w0.customCards.some((c) => c.type === "valve-watch-card"));
@@ -93,11 +92,11 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const text = card.shadowRoot.textContent;
   ck("title", q("h2").textContent === "Valve Watch");
   ck("chip: 2 von 3 heizen", text.includes("2 von 3 heizen"));
-  ck("chip: 1 unbemerkt", text.includes("1 unbemerkt"));
+  ck("heating while idle is no finding", !text.includes("unbemerkt") && !text.includes("trotz Leerlauf"));
   ck("chip: 1 Warnung", text.includes("1 Warnung"));
   ck("3 rooms", qa(".room").length === 3);
-  ck("hidden label", text.includes("Heizt trotz Leerlauf") && qa(".pct")[0].textContent.startsWith("15 %"));
-  ck("hidden room bar violet class", qa(".room")[0].querySelector(".bar").classList.contains("hidden"));
+  ck("idle opening shows as heating", qa(".room")[0].querySelector(".status").textContent === "heizt" && qa(".pct")[0].textContent.startsWith("15 %"));
+  ck("idle opening looks like heating", qa(".room")[0].classList.contains("heat"));
   ck("flur bar width 40%", qa(".room")[1].querySelector(".bar i").style.width === "40%");
   ck("temps formatted de", qa(".temps")[0].textContent.includes("19,5°Soll 21°"));
   ck("warn mark only kueche", qa(".warnmark").length === 1);
@@ -116,8 +115,8 @@ const hass = (lang = "de", withRooms = rooms) => ({
   ck("battery row", dk.includes("12 %"));
   qa(".head")[1].click();
   ck("strips in the details", qa(".strip").length === 2 && qa(".strip b").length === 96);
-  ck("hidden bars violet in buro", qa(".room")[0].querySelectorAll(".strip b.hid").length > 0);
-  ck("flur has heat bars, no hidden", qa(".room")[1].querySelectorAll(".strip b.heat").length > 0 && qa(".room")[1].querySelectorAll(".strip b.hid").length === 0);
+  ck("buro has heat bars", qa(".room")[0].querySelectorAll(".strip b.heat").length > 0);
+  ck("flur has heat bars", qa(".room")[1].querySelectorAll(".strip b.heat").length > 0 );
   ck("kueche no history -> no strip", qa(".room")[2].querySelector(".strip") === null);
   ck("tooltip data present", qa(".strip b")[0].dataset.tip.includes("–"));
 
@@ -133,7 +132,7 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const h = hass("en"); h.themes.darkMode = true;
   card2.hass = h;
   const t2 = card2.shadowRoot.textContent;
-  ck("EN strings", t2.includes("2 of 3 heating") && t2.includes("1 hidden") && t2.includes("Heating while idle") && t2.includes("Radiators"));
+  ck("EN strings", t2.includes("2 of 3 heating") && !t2.includes("1 hidden") && !t2.includes("Heating while idle") && t2.includes("Radiators"));
   ck("dark attr", card2.hasAttribute("dark"));
   ck("no strips when disabled", card2.shadowRoot.querySelectorAll(".strip").length === 0);
 
@@ -169,8 +168,8 @@ const hass = (lang = "de", withRooms = rooms) => ({
   ck("card can force classic", !make({ design: "classic" }, "modern").querySelector(".vc"));
   const m = make({ design: "modern" }, "classic");
   ck("card can force modern", m.querySelectorAll(".vc .room").length === 3);
-  ck("tile colors", [...m.querySelectorAll(".vc .room")].map((e) => e.classList[1]).join() === "hidden,heat,warn");
-  ck("summary under the title", m.querySelector(".meta").textContent === "2 von 3 heizen · 1 unbemerkt · 1 Warnung");
+  ck("tile colors", [...m.querySelectorAll(".vc .room")].map((e) => e.classList[1]).join() === "heat,heat,warn");
+  ck("summary under the title", m.querySelector(".meta").textContent === "2 von 3 heizen · 1 Warnung");
   ck("modern sorted by name", [...make({ design: "modern", sort: "name" }).querySelectorAll(".name")].map((e) => e.textContent.trim()).join() === "Büro,Flur,Küche");
   m.querySelector(".head").click();
   ck("modern details open", m.querySelector(".room").classList.contains("open"));
@@ -335,7 +334,7 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const usage = {
     periods: { day: { ...values(4, 0.48), previous_kwh: 5 }, week: { ...values(40, 4.8), change: -12, change_weather: 3 }, month: values(120, 14.4) },
     chart: [{ date: "2026-01-14", kwh: null, temp: null }, { date: "2026-01-15", kwh: 4, temp: 2.5 }],
-    tips: [{ code: "hidden", room: "a", percent: 70 }], rooms: [{ key: "a", name: "Büro<b>", sized: true }, { key: "b", name: "Flur", sized: false }],
+    tips: [{ code: "top", room: "a", percent: 70 }], rooms: [{ key: "a", name: "Büro<b>", sized: true }, { key: "b", name: "Flur", sized: false }],
     calibrated: false, price: 0.12, fixed_per_year: 240, reading: { kwh: 5000, ts: "2026-01-10T10:00:00+00:00" }, reading_entity: "number.meter",
   };
   const services = [];
@@ -350,10 +349,10 @@ const hass = (lang = "de", withRooms = rooms) => ({
   ck("usage: week with estimate mark", uq(".u-big").textContent.includes("≈ 40 kWh") && uq(".u-big").textContent.includes("4,80"));
   ck("usage: comparison", uq(".u-compare").textContent.includes("−12 % zur Vorwoche") && !ut().includes("+3 %"));
   ck("usage: room names escaped", !uq(".u b b") && ut().includes("Büro<b>") && ut().includes("30 kWh · 3,60"));
-  ck("usage: hints closed", !ut().includes("Heizzeit unbemerkt") && ut().includes("2 Tipps") && !uq("input"));
+  ck("usage: hints closed", !ut().includes("der Wärme") && ut().includes("2 Tipps") && !uq("input"));
   uq('[data-fold="tips"]').click();
   uq('[data-fold="usage"]').click();
-  ck("usage: hints and more open", ut().includes("70 % der Heizzeit unbemerkt") && ut().includes("Heizkörpergrößen") && ut().includes("+3 %"));
+  ck("usage: hints and more open", ut().includes("70 % der Wärme") && ut().includes("Heizkörpergrößen") && ut().includes("+3 %"));
   ck("usage: two chart bars", uc.shadowRoot.querySelectorAll(".u-chart b").length === 2);
   uq('[data-period="month"]').click();
   ck("usage: month shows fixed costs", ut().includes("Grundkosten") && ut().includes("20,00"));
