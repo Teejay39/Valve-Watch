@@ -129,7 +129,7 @@ def test_old_days_are_dropped():
     assert list(ledger.days) == [NOW.date().isoformat()]
 
 
-@pytest.mark.parametrize(("language", "word"), [("de", "100 %  Büro"), ("en", "100 %  Büro")])
+@pytest.mark.parametrize(("language", "word"), [("de", "Büro 100 %"), ("en", "Büro 100 %")])
 def test_report(language, word):
     ledger = Ledger()
     book(ledger, 0, hours=2, opening=1, hidden=2)
@@ -142,3 +142,12 @@ def test_report(language, word):
     title, message = build_report(usage, language)
     assert title in ("Deine Heizwoche", "Your heating week")
     assert word in message and "kWh" not in message.split("\n\n")[0]
+
+
+def test_comfort_needs_enough_time_and_keeps_the_largest_miss():
+    ledger = Ledger()
+    ledger.add_comfort(NOW, "a", 3600, 3600, 0, 0)
+    assert ledger.comfort(NOW.date(), ["a"]) == {}
+    ledger.add_comfort(NOW - timedelta(days=1), "a", 6 * 3600, 3 * 3600, 2.14, 0)
+    ledger.add_comfort(NOW - timedelta(days=8), "a", 6 * 3600, 0, 5.0, 0)  # too old
+    assert ledger.comfort(NOW.date(), ["a", "b"]) == {"a": {"held": 57, "cold": 2.1, "warm": 0}}

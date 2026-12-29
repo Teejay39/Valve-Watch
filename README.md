@@ -22,7 +22,7 @@ The card and the notifications are available in **English and German**.
 - **Consumption and costs** per room and for the whole home, compared with last week and last month, also weather adjusted
 - **Water** meters with use and cost, and a **yearly forecast** of the bill against your advance payments (both optional)
 - **Meter readings** in one place, with **photos**, a log of all readings (CSV) and **price changes** from a date on
-- **Weekly report** and **meter reminder** as push notifications
+- **Weekly report** with how well every room held its target, and a **meter reminder**, as push notifications
 - **Sorting in the card** by room, by hand, by valve opening or by name, the same on every device
 - **Sensors** per room and for the whole house, for your automations
 - **Automatic detection** of the valve entities of a Sonoff TRVZB (ZHA and Zigbee2MQTT)

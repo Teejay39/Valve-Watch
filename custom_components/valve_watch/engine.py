@@ -45,6 +45,14 @@ IDLE_ACTIONS = ("idle", "off")
 MAX_GAP = timedelta(minutes=15)
 # A "heating run" survives short pauses.
 RUN_BREAK = timedelta(minutes=15)
+# "Target held": how far below and above the target still counts as fine.
+COLD_MARGIN = 0.5
+WARM_MARGIN = 1.0
+# A raised target or an aired room gets this long to warm up before being cold counts.
+WARM_UP = timedelta(hours=3)
+AFTER_WINDOW = timedelta(hours=1)
+# A room is too warm because of its radiator only if that heated up to the target this shortly before.
+HEAT_AFTERGLOW = timedelta(hours=1)
 
 WARNING_ORDER = (WARN_OFFLINE, WARN_WINDOW, WARN_STUCK, WARN_NO_RISE, WARN_BATTERY)
 
@@ -160,6 +168,13 @@ class RoomTracker:
         # booked by the last update: heating seconds, seconds x valve opening, hidden seconds
         self.step: tuple[float, float, float] = (0.0, 0.0, 0.0)
         self._since: dict[str, datetime] = {}
+        # booked by the last update: judged seconds, seconds on target, largest miss below and above
+        self.comfort_step: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+        self._verdict: tuple[float, float] | None = None  # degrees too cold, too warm; None = not judged
+        self._setpoint: float | None = None
+        self._grace_until: datetime | None = None
+        self._heated_at: datetime | None = None
+        self._overshoot = False
         self._run_start: datetime | None = None
         self._run_temp: float | None = None
         self._run_idle_since: datetime | None = None
@@ -184,6 +199,7 @@ class RoomTracker:
     # ------------------------------------------------------------------ internals
     def _accumulate(self, now: datetime) -> None:
         self.step = (0.0, 0.0, 0.0)
+        self.comfort_step = (0.0, 0.0, 0.0, 0.0)
         if self._last is not None and now > self._last:
             gap = now - self._last
             if gap <= MAX_GAP:
@@ -193,6 +209,9 @@ class RoomTracker:
                     seconds * self._was_pct / 100 if self._was_heating else 0.0,
                     seconds if self._was_hidden else 0.0,
                 )
+                if self._verdict is not None:
+                    cold, warm = self._verdict
+                    self.comfort_step = (seconds, 0.0 if cold or warm else seconds, cold, warm)
                 if self._was_heating:
                     for period in self.heat:
                         self.heat[period] += seconds
@@ -280,6 +299,7 @@ class RoomTracker:
         else:
             self._since.pop(WARN_BATTERY, None)
 
+        self._verdict = self._judge(now, heating, snap)
         self._was_heating = heating
         self._was_hidden = hidden
         self._was_pct = pct or 0.0
@@ -305,6 +325,40 @@ class RoomTracker:
             heat_seconds=dict(self.heat),
             hidden_seconds=dict(self.hidden),
         )
+
+    def _judge(self, now: datetime, heating: bool, snap: Snapshot) -> tuple[float, float] | None:
+        """How far the room misses its target, as far as the regulation is to blame.
+
+        Not judged: thermostat off, window open, and a room still warming up after the target was
+        raised or the window closed. A warm room counts only if its radiator heated it there.
+        """
+        if not snap.available or snap.mode not in ("heat", "auto") or snap.setpoint is None or snap.current is None:
+            self._setpoint = self._heated_at = self._grace_until = None
+            self._overshoot = False
+            return None
+        if self._setpoint is not None and snap.setpoint != self._setpoint:
+            if snap.setpoint > self._setpoint:
+                self._grace_until = now + WARM_UP
+            self._heated_at = None
+            self._overshoot = False
+        self._setpoint = snap.setpoint
+        if snap.window_open:
+            self._grace_until = max(self._grace_until or now, now + AFTER_WINDOW)
+            self._heated_at = None
+            return None
+        miss = round(snap.current - snap.setpoint, 2)
+        if heating and miss <= 0:
+            self._heated_at = now
+        if miss <= WARM_MARGIN:
+            self._overshoot = False
+        elif self._heated_at is not None and now - self._heated_at <= HEAT_AFTERGLOW:
+            self._overshoot = True
+        if miss >= -COLD_MARGIN:
+            self._grace_until = None
+        elif self._grace_until is not None and now < self._grace_until:
+            return None
+        cold = -miss if miss < -COLD_MARGIN else 0.0
+        return cold, miss if self._overshoot else 0.0
 
     def _track_run(self, now: datetime, heating: bool, snap: Snapshot) -> None:
         if heating:

@@ -223,6 +223,7 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         """Write what happened since the last update into the consumption ledger."""
         for room in self.rooms:
             self.ledger.add(now, room.key, *self.trackers[room.key].step, room.watts or DEFAULT_WATTS)
+            self.ledger.add_comfort(now, room.key, *self.trackers[room.key].comfort_step)
         # one outdoor sample per 10 minutes, so that busy hours do not weigh more
         slot = now.strftime("%Y-%m-%d %H:") + str(now.minute // 10)
         temperature = self._outdoor_temperature()
@@ -502,6 +503,7 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
             "periods": periods,
             "chart": self.ledger.chart(today, keys),
             "tips": self.ledger.tips(today, keys),
+            "comfort": self.ledger.comfort(today, keys),
             "rooms": [{"key": r.key, "name": r.name, "sized": r.watts is not None} for r in self.rooms],
             "calibrated": self.ledger.calibrated,
             "price": price,

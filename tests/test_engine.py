@@ -237,3 +237,63 @@ def test_users_p_controller(ist, action, expected_pct, hidden):
     result = RoomTracker(Thresholds()).update(T0, snap(action=action, current=ist, setpoint=21.0, open_deg=opening, close_deg=closing))
     assert result.pct == expected_pct
     assert result.hidden is hidden
+
+
+# ---------------------------------------------------------------- target held
+def run(tracker, start, minutes, **kw):
+    """Feed the same values minute by minute; return (judged, held) seconds booked for them."""
+    judged = held = 0.0
+    for i in range(minutes + 1):
+        tracker.update(start + timedelta(minutes=i), snap(**kw))
+        if i:
+            judged += tracker.comfort_step[0]
+            held += tracker.comfort_step[1]
+    return judged, held
+
+
+CLOSED = dict(action="idle", close_deg=100)
+
+
+def test_warm_room_with_closed_valve_is_fine():
+    judged, held = run(RoomTracker(Thresholds()), T0, 60, setpoint=18.0, current=21.1, **CLOSED)
+    assert judged == held == 3600
+
+
+def test_lowered_target_leaves_no_blame():
+    tracker = RoomTracker(Thresholds())
+    run(tracker, T0, 30, setpoint=21.0, current=20.8, action="heating")
+    # the controller needs a few minutes to close, the room stays warm for long
+    run(tracker, T0 + timedelta(minutes=31), 5, setpoint=18.0, current=20.9, action="heating")
+    judged, held = run(tracker, T0 + timedelta(minutes=37), 60, setpoint=18.0, current=20.9, **CLOSED)
+    assert judged == held > 0
+
+
+def test_overshoot_from_the_radiator_counts():
+    tracker = RoomTracker(Thresholds())
+    run(tracker, T0, 30, setpoint=21.0, current=20.8, action="heating")
+    judged, held = run(tracker, T0 + timedelta(minutes=31), 120, setpoint=21.0, current=22.5, **CLOSED)
+    assert judged > 0 and held < 120  # also long after the valve closed
+    assert tracker.comfort_step[3] == 1.5
+
+
+def test_warming_up_after_a_raised_target_is_not_cold():
+    tracker = RoomTracker(Thresholds())
+    run(tracker, T0, 10, setpoint=18.0, current=18.0, **CLOSED)
+    judged, _ = run(tracker, T0 + timedelta(minutes=11), 120, setpoint=21.0, current=19.0, action="heating")
+    assert judged <= 60  # at most the minute before the change
+    judged, held = run(tracker, T0 + timedelta(minutes=200), 10, setpoint=21.0, current=19.0, action="heating")
+    assert judged > 0 and held == 0  # still cold after three hours
+
+
+def test_open_window_is_not_cold():
+    tracker = RoomTracker(Thresholds())
+    run(tracker, T0, 10, current=21.0, **CLOSED)
+    judged, _ = run(tracker, T0 + timedelta(minutes=11), 30, current=17.0, window_open=True, **CLOSED)
+    assert judged <= 60
+    judged, _ = run(tracker, T0 + timedelta(minutes=42), 40, current=19.0, window_open=False, action="heating")
+    assert judged == 0  # warming up again
+
+
+def test_cold_room_counts_and_off_does_not():
+    assert run(RoomTracker(Thresholds()), T0, 30, current=19.0, **CLOSED) == (1800, 0)
+    assert run(RoomTracker(Thresholds()), T0, 30, current=19.0, mode="off", **CLOSED) == (0, 0)

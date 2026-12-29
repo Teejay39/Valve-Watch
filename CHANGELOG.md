@@ -2,6 +2,7 @@
 
 ## 0.7.2
 
+- **New:** The weekly report shows **Target held**: how much of the week each room was close to its target. Rooms under 90 % are named with their largest miss. A warm room only counts if its radiator heated it there; open windows and warming up after a raised target do not count. The data is collected from this update on.
 - **Changed: a clearer weekly report.** Rooms are listed one below the other without "Heating" in front, and the key figures are in the title. In the Android app it has bold headings and an orange radiator icon.
 - **Changed:** A valve that is a little open while the thermostat says idle now counts as normal heating, because controllers often do that on purpose. The purple marking, "unnoticed" and the hint "check the closing degree" are gone from the card and the report, and the two entities have neutral names (their entity ids stay). A valve that keeps heating above the target is still reported as a warning.
 - **Changed:** Until two meter readings are entered, the report shows how the heat splits between the rooms in percent. The rough kWh and euros could be far off.

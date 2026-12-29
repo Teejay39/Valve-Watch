@@ -10,6 +10,11 @@ TEXT = {
         "title": "Heizwoche: {kwh} kWh",
         "title_cost": " · ca. {cost} €",
         "title_open": "Deine Heizwoche",
+        "held": "Ziel gehalten",
+        "cold": "bis {deg}° zu kalt",
+        "warm": "bis {deg}° zu warm",
+        "others": "Übrige Räume: mindestens {p} %",
+        "all": "Alle Räume: mindestens {p} %",
         "top": "Am meisten geheizt",
         "share": "Anteil an der Heizwärme",
         "calibrate": "kWh und € folgen nach dem nächsten Zählerstand in der Karte.",
@@ -25,6 +30,11 @@ TEXT = {
         "title": "Heating week: {kwh} kWh",
         "title_cost": " · about {cost} €",
         "title_open": "Your heating week",
+        "held": "Target held",
+        "cold": "up to {deg}° too cold",
+        "warm": "up to {deg}° too warm",
+        "others": "Other rooms: at least {p} %",
+        "all": "All rooms: at least {p} %",
         "top": "Heated the most",
         "share": "Share of the heat",
         "calibrate": "kWh and € follow after the next meter reading in the card.",
@@ -37,6 +47,9 @@ TEXT = {
         "credit": "about {sum} € credit",
     },
 }
+
+# A room below this share of time on target is named in the report.
+GOOD_SHARE = 90
 
 # Words in front of a room name that only repeat what the report is about.
 NAME_PREFIXES = ("Heizung ", "Heizkörper ", "Thermostat ", "Radiator ", "Heating ")
@@ -84,16 +97,29 @@ def build_report(usage: dict[str, Any], language: str, rich: bool = False) -> tu
     names = short_names(usage["rooms"])
     blocks: list[list[str]] = []
 
+    comfort = {key: values for key, values in (usage.get("comfort") or {}).items() if key in names}
+    if comfort:
+        block = [bold(t["held"])]
+        bad = sorted((item for item in comfort.items() if item[1]["held"] < GOOD_SHARE), key=lambda item: item[1]["held"])
+        for key, values in bad:
+            share = f"{values['held']} %"
+            line = f"{bold(share)}  {plain(names[key])}"
+            for side in ("cold", "warm"):
+                if values[side]:
+                    line += " · " + t[side].format(deg=num(values[side]))
+            block.append(line)
+        if len(bad) < len(comfort):
+            block.append(small(t["others" if bad else "all"].format(p=GOOD_SHARE)))
+        blocks.append(block)
+
     ranked = sorted(week["rooms"].items(), key=lambda item: item[1]["kwh"], reverse=True)
     top = [(key, values["kwh"]) for key, values in ranked[:3] if values["kwh"] > 0]
     if top:
-        block = [bold(t["top"])]
+        parts = []
         for key, kwh in top:
             value = f"{num(kwh)} kWh" if calibrated else f"{round(100 * kwh / week['kwh'])} %"
-            block.append(f"{bold(value)}  {plain(names[key])}")
-        if not calibrated:
-            block.append(small(t["share"]))
-        blocks.append(block)
+            parts.append(f"{plain(names[key])} {value}")
+        blocks.append([bold(t["top"]), " · ".join(parts)])
 
     notes = []
     if week["change"] is not None:

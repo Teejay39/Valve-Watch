@@ -71,7 +71,7 @@ def test_every_kind_of_report_can_be_built(lang):
     for case in cases:
         for rich in (False, True):
             title, message = build_report(case, lang, rich)
-            assert title and ("42" in title if case["calibrated"] else "71 %" in message)
+            assert title and ("42" in title if case["calibrated"] else "Büro 71 %" in message)
             assert not re.search(r"[{}]|None", title + message), message
             assert ("<b>" in message) == rich and ("\n" in message) != rich
 
@@ -84,6 +84,17 @@ def test_report_is_short_and_repeats_nothing():
     assert title == "Heizwoche: 42,5 kWh · ca. 0,62 €"
     assert "&lt;Flur&gt;" in message
     assert "Heizung " not in message and "Küche" in message and message.count("<br><br>") == 1
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_target_held_names_only_the_weak_rooms(lang):
+    case = usage()
+    case["comfort"] = {"a": {"held": 82, "cold": 2.1, "warm": 0.0}, "b": {"held": 100, "cold": 0.0, "warm": 0.0}}
+    message = build_report(case, lang)[1]
+    assert "82 %  Büro" in message and "Flur" not in message and ("2,1" if lang == "de" else "2.1") in message
+    assert TEXT[lang]["others"].format(p=90) in message
+    case["comfort"]["a"]["held"] = 95
+    assert TEXT[lang]["all"].format(p=90) in build_report(case, lang)[1]
 
 
 def test_names_stay_when_shortening_would_mix_them_up():
