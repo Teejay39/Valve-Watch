@@ -15,9 +15,22 @@ show_usage: true      # the tabs Consumption, Water and Year
 view: now             # start with now, usage, water or year
 ```
 
+All options are also in the visual editor and are listed in the [README](https://github.com/Teejay39/Valve-Watch/blob/main/README.md#card-options).
+
+After an update of the integration every card shows **New version available** with a **Reload** button. The page never reloads by itself.
+
 ## Sorting
 
 With `sort: default` the card has a sorting button: by room (default), your own order, as set up, by valve opening or by name. The choice is stored by the integration and applies to every device and every Valve Watch card with `sort: default`. A fixed `sort` in the card options hides the button.
+
+For your own order choose *My order*, drag the handles with mouse or finger (or use the arrow keys) and tap **Done**.
+
+<p align="center">
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-sort-light.png"><img src="images/card-sort-light.png" alt="Moving radiators, light theme" width="360"></a>
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-sort-dark.png"><img src="images/card-sort-dark.png" alt="Moving radiators, dark theme" width="360"></a>
+</p>
+
+<p align="center"><sub>The screenshots show invented sample data.</sub></p>
 
 By room uses the area of the thermostat (or of its device). Radiators of the same area share a box; radiators without an area come last.
 
@@ -25,7 +38,12 @@ By room uses the area of the thermostat (or of its device). Radiators of the sam
 
 The button **Meter readings** opens all meters on one page: type the readings, add photos if you like and press **Save** once. Empty fields stay as they are. The button turns orange when a meter has no recent reading (same rule as the meter reminder). The list of all readings and photos is at the bottom of that page. With `show_usage: false` the tabs and the button are hidden.
 
-All options are also in the visual editor and are listed in the [README](https://github.com/Teejay39/Valve-Watch/blob/main/README.md#card-options).
+<p align="center">
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-meters-light.png"><img src="images/card-meters-light.png" alt="Meter readings, light theme" width="360"></a>
+  <a href="https://github.com/Teejay39/Valve-Watch/blob/main/docs/images/card-meters-dark.png"><img src="images/card-meters-dark.png" alt="Meter readings, dark theme" width="360"></a>
+</p>
+
+<p align="center"><sub>The screenshots show invented sample data.</sub></p>
 
 ## Details of a room
 

@@ -175,85 +175,107 @@ const hass = (lang = "de", withRooms = rooms) => ({
   m.querySelector(".head").click();
   ck("modern details open", m.querySelector(".room").classList.contains("open"));
 
-  // ---- reload after an update
+  // ---- notice after an update
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const open = async ({ version, url = "http://ha.local/lovelace/0", triedFor, before, cardUrl }) => {
+  const open = async ({ version, before, cardUrl, cards = 1, lang = "de", data = hass(lang) }) => {
     // jsdom cannot navigate, it reports every location.reload() as an error instead
     let reloads = 0;
     const virtualConsole = new VirtualConsole();
     virtualConsole.on("jsdomError", (e) => { if (/navigation/.test(e.message)) reloads++; else throw e; });
-    const { window } = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url, virtualConsole });
-    if (triedFor) window.sessionStorage.setItem("valve-watch-reloaded-for", triedFor);
+    const { window } = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: "http://ha.local/lovelace/0", virtualConsole });
     load(window, cardUrl);
     const listeners = [];
     const connection = {
       version,
       addEventListener: (type, fn) => type === "ready" && listeners.push(fn),
+      removeEventListener: (type, fn) => listeners.includes(fn) && listeners.splice(listeners.indexOf(fn), 1),
       sendMessagePromise: async (msg) => { ck("version WS type", msg.type === "valve_watch/version"); return { version: connection.version }; },
     };
     before?.(window);
-    const el = window.document.createElement("valve-watch-card");
-    el.setConfig({ type: "x", show_timeline: false });
-    el.hass = { ...hass("de"), connection };
-    window.document.body.appendChild(el);
+    const els = Array.from({ length: cards }, () => {
+      const el = window.document.createElement("valve-watch-card");
+      el.setConfig({ type: "x", show_timeline: false });
+      el.hass = { ...data, connection };
+      window.document.body.appendChild(el);
+      return el;
+    });
     await wait(20);
-    return { window, el, connection, reconnect: async () => { listeners.forEach((fn) => fn()); await wait(20); }, reloads: () => reloads };
+    const bar = (el = els[0]) => el.shadowRoot.querySelector("ha-card > .upd");
+    return { window, el: els[0], els, connection, bar, shown: (el) => !bar(el).hidden, reconnect: async () => { listeners.forEach((fn) => fn()); await wait(20); }, reloads: () => reloads };
   };
 
-  let p = await open({ version: fallback });
-  ck("same version -> no reload", p.reloads() === 0);
+  let p = await open({ version: fallback, cards: 2 });
+  ck("same version -> no notice", !p.shown());
   p.connection.version = "99.0.0";
   await p.reconnect();
-  ck("newer version after reconnect -> one reload", p.reloads() === 1);
+  ck("newer version after reconnect -> notice on every card", p.els.every((el) => p.shown(el)));
+  ck("notice in German", p.bar().textContent === "Neue Version verfügbarNeu laden");
+  ck("notice is the first thing on the card", p.bar().parentNode.firstElementChild === p.bar());
+  p.window.dispatchEvent(new p.window.CustomEvent("location-changed"));
   await p.reconnect();
-  ck("no second reload for the same version", p.reloads() === 1);
-  ck("no reload notice or button", !/reload|neu laden/i.test(p.el.shadowRoot.querySelector("ha-card").innerHTML));
-  p.connection.version = "99.0.1";
+  ck("never reloads by itself", p.reloads() === 0);
+  p.el.setConfig({ type: "x", show_timeline: false, design: "modern" });
+  ck("notice stays when the card is drawn again", p.shown() && p.el.shadowRoot.querySelectorAll(".upd").length === 1);
+  p.el.hass = { ...hass("en"), connection: p.connection };
+  ck("notice follows the language", p.bar().textContent === "New version availableReload");
+  p.bar().querySelector("button").click();
+  ck("the button reloads the page once", p.reloads() === 1);
+
+  p = await open({ version: fallback, cards: 2 });
+  p.els[1].remove(); // hidden by a visibility condition
+  p.connection.version = "99.0.0";
   await p.reconnect();
-  ck("next version -> one more reload", p.reloads() === 2);
+  p.window.document.body.appendChild(p.els[1]);
+  ck("a hidden card shows the notice once it is visible", p.shown(p.els[1]));
+
+  p = await open({ version: "99.0.0", data: { ...hass("en"), states: {} } });
+  ck("notice also without data", p.shown() && !!p.el.shadowRoot.querySelector(".empty"));
+
+  const noReadings = async (m) => (m.type === "valve_watch/usage" ? { reading: null } : { readings: [] });
+  p = await open({ version: fallback, data: { ...hass("de"), callWS: noReadings } });
+  p.el.shadowRoot.querySelector(".u-meters").click();
+  await wait(10);
+  const typing = p.el.shadowRoot.querySelector("input");
+  typing.focus();
+  typing.value = "4711";
+  p.connection.version = "99.0.0";
+  await p.reconnect();
+  ck("notice while typing a reading, the input stays", p.shown() && p.el.shadowRoot.activeElement === typing && typing.value === "4711");
 
   p = await open({ version: "5.0.0", cardUrl: `${CARD_URL}?v=5.0.0-abcd1234` });
-  ck("version comes from the address", p.reloads() === 0);
+  ck("version comes from the address", !p.shown());
   p = await open({ version: "5.0.1", cardUrl: `${CARD_URL}?v=5.0.0-abcd1234` });
-  ck("older address -> reload", p.reloads() === 1);
+  ck("older address -> notice", p.shown());
   p = await open({ version: fallback, cardUrl: `${CARD_URL}?v=2` });
-  ck("foreign address -> fallback version", p.reloads() === 0);
+  ck("foreign address -> fallback version", !p.shown());
   p = await open({ version: "99.0.0", before: (win) => load(win, `${CARD_URL}?v=manual`) });
-  ck("loaded twice -> one card in the picker, one reload", p.reloads() === 1 && p.window.customCards.length === 1);
-
+  ck("loaded twice -> one card in the picker, one notice", p.window.customCards.length === 1 && p.el.shadowRoot.querySelectorAll(".upd").length === 1 && p.shown());
   p = await open({ version: "0.0.9" });
-  ck("older version -> no reload", p.reloads() === 0);
-  p = await open({ version: "99.0.0", triedFor: "99.0.0" });
-  ck("already tried -> no loop", p.reloads() === 0);
-  p = await open({ version: "99.0.0", url: "http://ha.local/lovelace/0?edit=1" });
-  ck("not while editing the dashboard", p.reloads() === 0);
-  p = await open({ version: "99.0.0", before: (win) => win.history.replaceState({ dialog: "x" }, "") });
-  ck("not with an open dialog", p.reloads() === 0);
-  p.window.history.replaceState(null, "");
-  await wait(3200);
-  ck("reload once the dialog is closed", p.reloads() === 1);
-  p = await open({ version: "99.0.0", before: (win) => win.dispatchEvent(new win.Event("pointerdown")) });
-  ck("not right after a touch", p.reloads() === 0);
-  const navigate = async (win, path) => {
-    if (path) win.history.pushState(null, "", path);
-    win.dispatchEvent(new win.CustomEvent("location-changed"));
-    await wait(20);
-  };
-  p = await open({ version: "99.0.0", before: (win) => win.dispatchEvent(new win.Event("pointerdown")) });
-  await navigate(p.window, "/lovelace/1");
-  ck("page change -> reload at once, even right after a click", p.reloads() === 1);
-  p = await open({ version: "99.0.0", before: (win) => win.dispatchEvent(new win.Event("pointerdown")) });
-  await navigate(p.window, "/lovelace/0?edit=1");
-  ck("page change into edit mode -> no reload", p.reloads() === 0);
-  p = await open({ version: fallback });
-  await navigate(p.window, "/lovelace/1");
-  ck("page change without update -> no reload", p.reloads() === 0);
-  p = await open({ version: "99.0.0", before: (win) => win.dispatchEvent(new win.Event("pointerdown")) });
-  await wait(5200);
-  ck("short pause after a click -> reload", p.reloads() === 1);
+  ck("older version -> no notice", !p.shown());
+  ck("location.reload() only in the button", src.split("location.reload(").length === 2 && src.includes('button.addEventListener("click", () => location.reload());'));
 
-  p = await open({ version: "99.0.0", before: (win) => { win.document.body.innerHTML = "<input>"; win.document.querySelector("input").focus(); } });
-  ck("not while typing", p.reloads() === 0);
+  // ---- texts in all languages
+  {
+    const TEXT = makeWindow().eval(`(() => {${src.replaceAll("import.meta.url", '""')}\nreturn TEXT; })()`);
+    const kinds = (lang) => JSON.stringify(Object.keys(TEXT[lang]).sort().map((k) => [k, typeof TEXT[lang][k]]));
+    ck("same texts in German and English", kinds("de") === kinds("en"));
+    ck("no empty text", Object.values(TEXT).every((t) => Object.values(t).every(Boolean)));
+    const keys = [
+      ...["auto", "classic", "modern"].map((k) => "ed_design_" + k),
+      ...["default", "valve", "name", "room", "manual"].map((k) => "ed_sort_" + k),
+      ...["room", "manual", "setup", "valve", "name"].map((k) => "sort_" + k),
+      ...["now", "usage", "water", "year"].map((k) => "tab_" + k),
+      ...["day", "week", "month"].map((k) => "period_" + k),
+      ...["offline", "window_open", "controller_stuck", "no_rise", "battery_low", "heat", "warm", "cold"].map((k) => "w_" + k),
+    ];
+    ck("a text for every option and warning", keys.every((k) => TEXT.de[k] && TEXT.en[k]) || console.log(keys.filter((k) => !TEXT.de[k])));
+
+    // the card picker reads the description when it opens
+    const win = makeWindow();
+    const app = win.document.body.appendChild(win.document.createElement("home-assistant"));
+    const described = (language) => { app.hass = { language }; return win.customCards[0].description; };
+    ck("card picker speaks the language of Home Assistant", described("de") === TEXT.de.description && described("en") === TEXT.en.description);
+  }
 
   // ---- registers only once Home Assistant is up
   const early = new JSDOM("<!doctype html><body><home-assistant></home-assistant></body>", { runScripts: "outside-only", pretendToBeVisual: true }).window;
