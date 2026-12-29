@@ -1,5 +1,6 @@
 """Texts of the notifications in all languages, and a failure in one of them never stops the others."""
 
+from datetime import date, timedelta
 import json
 from pathlib import Path
 import re
@@ -14,7 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components import valve_watch
 from custom_components.valve_watch.const import CARD_DESIGNS, DOMAIN, LANGUAGES, WEEKDAYS
 from custom_components.valve_watch.config_flow import RADIATOR_TYPES
-from custom_components.valve_watch.report import REMINDER, TEXT, build_reminder, build_report, short_names
+from custom_components.valve_watch.report import REMINDER, TEXT, build_reminder, build_report, forecast_due, short_names
 
 from .test_integration import BUERO, set_room, setup_entry
 
@@ -95,6 +96,16 @@ def test_target_held_names_only_the_weak_rooms(lang):
     assert TEXT[lang]["others"].format(p=90) in message
     case["comfort"]["a"]["held"] = 95
     assert TEXT[lang]["all"].format(p=90) in build_report(case, lang)[1]
+
+
+def test_forecast_only_every_fourth_week():
+    sundays = [date(2027, 1, 3) + timedelta(weeks=i) for i in range(52)]
+    due = [day for day in sundays if forecast_due(day)]
+    assert due[:3] == [date(2027, 1, 24), date(2027, 2, 21), date(2027, 3, 21)]
+    assert len(due) == 13
+    case = usage(balance=120.0)
+    assert "2026" in build_report(case, "de")[1]
+    assert "2026" not in build_report(case, "de", forecast=False)[1]
 
 
 def test_names_stay_when_shortening_would_mix_them_up():

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from html import escape
 from typing import Any
 
@@ -65,7 +66,12 @@ def short_names(rooms: list[dict[str, Any]]) -> dict[str, str]:
     return short if len(set(short.values())) == len(short) else names
 
 
-def build_report(usage: dict[str, Any], language: str, rich: bool = False) -> tuple[str, str]:
+def forecast_due(day: date) -> bool:
+    """The yearly forecast is only part of every fourth report of a year, the first one late in January."""
+    return ((day.timetuple().tm_yday - 1) // 7 + 1) % 4 == 0
+
+
+def build_report(usage: dict[str, Any], language: str, rich: bool = False, forecast: bool = True) -> tuple[str, str]:
     """Title and message from the usage data that also feeds the card.
 
     ``rich`` uses the few HTML tags the Android app understands. Everything else gets plain text.
@@ -132,7 +138,7 @@ def build_report(usage: dict[str, Any], language: str, rich: bool = False) -> tu
         blocks.append(notes)
 
     end = []
-    year = usage.get("year")
+    year = usage.get("year") if forecast else None
     if year and year["balance"] is not None:
         value = t["pay" if year["balance"] > 0 else "credit"].format(sum=num(abs(year["balance"]), 0))
         end.append(f"{bold(t['forecast'].format(year=year['year']))} {value}")

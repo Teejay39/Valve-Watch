@@ -22,6 +22,8 @@ Heating time is counted per room for today, this week and this month, and how mu
 
 The weekly report shows how much of the last seven days each room was close to its target: at most 0.5 °C below and 1 °C above. Not counted are times with the thermostat off or the window open, up to three hours of warming up after the target was raised, and one hour after airing. A room that is too warm only counts if its radiator heated it there, so sun or a lowered target do not. Rooms appear once there are six hours of data.
 
+The yearly forecast is added to every fourth report of a year, for the first time late in January.
+
 ## Consumption
 
 The **Consumption** tab of the card shows the heating.

@@ -44,7 +44,7 @@ from .const import (
 from .coordinator import ValveWatchCoordinator
 from .entity import hub_fields
 from .photos import PhotosView, PhotoUploadView
-from .report import build_reminder, build_report
+from .report import build_reminder, build_report, forecast_due
 from .resource import async_add_resource, async_remove_resource
 
 _LOGGER = logging.getLogger(__name__)
@@ -158,7 +158,8 @@ def _schedule_report(hass: HomeAssistant, entry: ValveWatchConfigEntry) -> None:
         data = {"color": "#ea7a1f", "notification_icon": "mdi:radiator"} if android else None
 
         def build() -> tuple[str, str]:
-            return build_report(entry.runtime_data.usage(), _language(hass, entry), rich=android)
+            usage = entry.runtime_data.usage()
+            return build_report(usage, _language(hass, entry), rich=android, forecast=forecast_due(now.date()))
 
         await _notify(hass, target, "Weekly report", build, data)
 
