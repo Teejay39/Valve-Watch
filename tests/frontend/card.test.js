@@ -338,7 +338,13 @@ const hass = (lang = "de", withRooms = rooms) => ({
     calibrated: false, price: 0.12, fixed_per_year: 240, reading: { kwh: 5000, ts: "2026-01-10T10:00:00+00:00" }, reading_entity: "number.meter",
   };
   const services = [];
-  const uhass = { ...hass("de"), callWS: async (m) => (m.type === "valve_watch/usage" ? usage : {}), callService: async (...a) => services.push(a) };
+  const saves = [];
+  const uhass = { ...hass("de"), callWS: async (m) => {
+    if (m.type === "valve_watch/usage") return usage;
+    if (m.type !== "valve_watch/save_reading") return {};
+    saves.push(m);
+    return m.value > 100000 && !m.confirmed ? { saved: false, doubt: { last: 5000, more: m.value - 5000, suggestion: m.value / 100 } } : { saved: true };
+  }, callService: async (...a) => services.push(a) };
   const uc = uw.document.createElement("valve-watch-card");
   uw.document.body.appendChild(uc);
   uc.setConfig({ view: "usage" });
@@ -364,9 +370,19 @@ const hass = (lang = "de", withRooms = rooms) => ({
   uc.hass = { ...uhass, states: { ...uhass.states, "sensor.valve_watch_heating_rooms": { state: "1", attributes: uhass.states["sensor.valve_watch_heating_rooms"].attributes } } };
   ck("usage: typing survives an update", uq(".u-meter input").value === "4.000" && uc.shadowRoot.activeElement === uq(".u-meter input"));
   type("4999"); uq(".u-save").click(); await wait(10);
-  ck("usage: lower reading refused", services.length === 0 && ut().includes("Kleiner als der letzte Stand"));
+  ck("usage: lower reading refused", saves.length === 0 && ut().includes("Kleiner als der letzte Stand"));
   type("5.012,5 kWh"); uq(".u-save").click(); await wait(10);
-  ck("usage: reading saved", services.length === 1 && services[0][2].entity_id === "number.meter" && services[0][2].value === 5012.5);
+  ck("usage: reading saved", saves.length === 1 && saves[0].meter === "heat" && saves[0].value === 5012.5 && !saves[0].confirmed);
+  type("501250"); uq(".u-save").click(); await wait(10);
+  ck("doubt: asked and input kept", ut().includes("Fehlt das Komma?") && uq(".u-meter input").value === "501250" && uc.shadowRoot.querySelectorAll(".u-doubt button").length === 2);
+  type("501251");
+  ck("doubt: gone once the value changes", !uq(".u-doubt"));
+  uq(".u-save").click(); await wait(10);
+  uq(".u-doubt button").click(); await wait(10);
+  ck("doubt: suggestion saved", saves.at(-1).value === 5012.51 && saves.at(-1).confirmed && !uq(".u-doubt") && uq(".u-meter input").value === "" && ut().includes("Gespeichert"));
+  type("501250"); uq(".u-save").click(); await wait(10);
+  uc.shadowRoot.querySelectorAll(".u-doubt button")[1].click(); await wait(10);
+  ck("doubt: typed value saved after confirming", saves.at(-1).value === 501250 && saves.at(-1).confirmed && !uq(".u-doubt"));
   uq(".u-close").click();
   uq('[data-view="now"]').click();
   ck("usage: back to the rooms", uc.shadowRoot.querySelectorAll(".room").length === 3 && !uq(".u"));
@@ -387,7 +403,7 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const wc = uw.document.createElement("valve-watch-card");
   uw.document.body.appendChild(wc);
   wc.setConfig({ view: "water" });
-  const whass = { ...uhass, states: fstates, callWS: async (m) => (m.type === "valve_watch/usage" ? yusage : {}) };
+  const whass = { ...uhass, states: fstates, callWS: async (m) => (m.type === "valve_watch/usage" ? yusage : m.type === "valve_watch/save_reading" ? (saves.push(m), { saved: true }) : {}) };
   wc.hass = whass;
   await wait(30);
   const wq = (s) => wc.shadowRoot.querySelector(s);
@@ -401,9 +417,9 @@ const hass = (lang = "de", withRooms = rooms) => ({
   const cold = () => wq('[data-meter="cold"]');
   cold().querySelector("input").value = "71,5 m³";
   cold().querySelector("input").dispatchEvent(new uw.Event("input"));
-  const sent = services.length;
+  const sent = saves.length;
   wq(".u-save").click(); await wait(10);
-  ck("water: cold reading saved", services.length === sent + 1 && services[sent][2].entity_id === "number.water" && services[sent][2].value === 71.5);
+  ck("water: cold reading saved", saves.length === sent + 1 && saves[sent].meter === "cold" && saves[sent].value === 71.5);
   wq(".u-close").click();
   wq('[data-view="year"]').click(); await wait(10);
   ck("year: no balance while a part is missing", !wq(".u-big") && wt().includes("Noch nicht berechenbar: Kaltwasser"));
@@ -443,8 +459,8 @@ const hass = (lang = "de", withRooms = rooms) => ({
   uw.URL.createObjectURL = () => "blob:photo";
   uw.URL.revokeObjectURL = () => {};
   let answer = true;
-  const phass = { ...uhass, callService: async () => {},
-    callWS: async (m) => (m.type === "valve_watch/usage" ? usage : m.type === "valve_watch/readings" ? { readings: log } : {}),
+  const phass = { ...uhass,
+    callWS: async (m) => (m.type === "valve_watch/usage" ? usage : m.type === "valve_watch/readings" ? { readings: log } : m.type === "valve_watch/save_reading" ? { saved: true } : {}),
     fetchWithAuth: async (path, init) => { posted.push([path, init?.body]); return { ok: answer, status: answer ? 200 : 500, blob: async () => new uw.Blob(["x"]) }; } };
   pw.hass = phass;
   await wait(30);

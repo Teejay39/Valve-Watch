@@ -8,6 +8,7 @@ from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -458,3 +459,30 @@ async def test_card_view_is_kept_for_all_devices(hass: HomeAssistant, hass_ws_cl
     await hass.services.async_call("number", "set_value", {"entity_id": number, "value": 2000}, blocking=True)
     await hass.async_block_till_done()
     assert hass.states.get(overview).attributes["meters_due"] == []
+
+
+async def test_doubtful_reading_needs_a_confirmation(hass: HomeAssistant, hass_ws_client):
+    hass.data.setdefault(DATA_EXTRA_MODULE_URL, set())
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "websocket_api", {})
+    set_room(hass, BUERO, "heizung_buro")
+    entry = await setup_entry(hass, options={"water": True})
+    number = eid(hass, "number", entry, "water_cold_reading")
+    await hass.services.async_call("number", "set_value", {"entity_id": number, "value": 232.679}, blocking=True)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call("number", "set_value", {"entity_id": number, "value": 233984}, blocking=True)
+
+    client = await hass_ws_client(hass)
+
+    async def save(**data):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/save_reading", "meter": "cold", **data})
+        return await client.receive_json()
+
+    answer = (await save(value=233984))["result"]
+    assert answer["saved"] is False and answer["doubt"]["suggestion"] == 233.984
+    assert float(hass.states.get(number).state) == 232.679
+    assert (await save(value=233.984))["result"] == {"saved": True}
+    assert float(hass.states.get(number).state) == 233.984
+    assert (await save(value=233984, confirmed=True))["result"] == {"saved": True}
+    assert float(hass.states.get(number).state) == 233984
+    assert not (await save(value=1))["success"]  # lower than the last one

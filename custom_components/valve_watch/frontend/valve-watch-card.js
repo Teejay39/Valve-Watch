@@ -5,7 +5,7 @@
 
 /* Comes from the address the card was loaded from (?v=<version>-<hash>), so it cannot get out of sync.
  * The fallback is for other addresses and must match VERSION in const.py (a test checks that). */
-const FALLBACK_VERSION = "0.7.2";
+const FALLBACK_VERSION = "0.7.3";
 const VERSION = /[?&]v=(\d+\.\d+\.\d+)-/.exec(import.meta.url)?.[1] ?? FALLBACK_VERSION;
 
 /* ---------------------------------------------------------------- notice after an update
@@ -202,6 +202,10 @@ const TEXT = {
     meter_saved: "Gespeichert",
     meter_low: "Kleiner als der letzte Stand",
     meter_bad: "Bitte eine Zahl eingeben",
+    meter_failed: "Nicht gespeichert",
+    doubt: (v) => `Das wären ${v} mehr als beim letzten Stand. Fehlt das Komma?`,
+    doubt_use: (v) => `${v} speichern`,
+    doubt_keep: (v) => `${v} stimmt, speichern`,
     meter_photo_failed: "Stand gespeichert, das Foto nicht. Unter „Alle Zählerstände“ noch einmal hinzufügen.",
     photo_failed: "Das Foto wurde nicht gespeichert.",
     photo_big: "Das Foto ist größer als 15 MB.",
@@ -353,6 +357,10 @@ const TEXT = {
     meter_saved: "Saved",
     meter_low: "Lower than the last reading",
     meter_bad: "Please enter a number",
+    meter_failed: "Not saved",
+    doubt: (v) => `That would be ${v} more than the last reading. Is the decimal point missing?`,
+    doubt_use: (v) => `Save ${v}`,
+    doubt_keep: (v) => `${v} is right, save`,
     meter_photo_failed: "Reading saved, the photo was not. Add it again under \"All meter readings\".",
     photo_failed: "The photo was not saved.",
     photo_big: "The photo is larger than 15 MB.",
@@ -471,6 +479,7 @@ const STYLE = `
   .meters .row { margin: 0; font-size: .875rem; color: var(--primary-text-color); }
   .u-save { all: unset; box-sizing: border-box; display: block; width: 100%; text-align: center; margin-top: 8px; padding: 10px; border-radius: 999px;
           cursor: pointer; background: var(--hc-heat); color: #fff; font-weight: 500; }
+  .u-doubt .btn { margin: 0 8px 4px 0; }
   .u-save:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
   .u h3 { margin: 16px 0 8px; font-size: .875rem; font-weight: 600; color: var(--primary-text-color); }
   .u-chart { display: flex; align-items: flex-end; gap: 3px; height: 64px; }
@@ -544,6 +553,7 @@ class ValveWatchCard extends HTMLElement {
     this._usageBusy = false;
     this._inputs = {}; // typed meter readings (heat, warm, cold), kept across renders
     this._notes = {};
+    this._doubts = {};
     this._log = null; // all readings, loaded while the list is open
     this._photos = {}; // chosen for the next reading, per meter
     this._view_photo = null; // the stored photo that is open
@@ -912,7 +922,17 @@ class ValveWatchCard extends HTMLElement {
     const note = this._notes[key];
     const chosen = !!this._photos[key];
     return `<div class="u-meter" data-meter="${key}"><input type="text" inputmode="decimal" aria-label="${esc(label)} (${unit})" placeholder="${unit}" value="${esc(this._inputs[key] || "")}"><button class="u-photo ${chosen ? "on" : ""}" aria-label="${esc(t.photo_add)}" aria-pressed="${chosen}" title="${esc(t.photo_add)}"><ha-icon icon="${chosen ? "mdi:camera-check" : "mdi:camera-outline"}"></ha-icon></button></div>
-      <div class="u-sub u-note">${esc(note ? t[note] : "")}</div>`;
+      <div class="u-sub u-note">${esc(note ? t[note] : "")}</div>${this._doubtBlock(key, unit)}`;
+  }
+
+  /** The question about a reading that looks far too high. */
+  _doubtBlock(key, unit) {
+    const found = this._doubts[key];
+    if (!found) return "";
+    const t = this._t();
+    const amount = (v) => `${this._num(v, 3)} ${unit}`;
+    const button = (value, label) => `<button class="btn" data-value="${value}">${esc(label(amount(value)))}</button>`;
+    return `<div class="u-doubt" data-meter="${key}" role="alert"><div class="note">${esc(t.doubt(amount(found.more)))}</div>${found.suggestion !== null ? button(found.suggestion, t.doubt_use) : ""}${button(found.value, t.doubt_keep)}</div>`;
   }
 
   /** When a reading was taken; the one from the bill has a date only. */
@@ -1105,13 +1125,15 @@ class ValveWatchCard extends HTMLElement {
     return /^\d+(\.\d+)?$/.test(s) ? Number(s) : null;
   }
 
-  async _saveAll() {
+  /** Saves what was typed, or with ``answer`` the one reading the user just confirmed. */
+  async _saveAll(answer) {
     if (this._saving || !this._usage) return;
     this._saving = true;
     try {
       let saved = false;
-      for (const key of ["heat", "warm", "cold"]) {
-        if (this._inputs[key]?.trim()) saved = (await this._saveReading(key)) || saved;
+      for (const key of answer ? [answer.key] : ["heat", "warm", "cold"]) {
+        if (answer) saved = await this._saveReading(key, answer.value);
+        else if (this._inputs[key]?.trim()) saved = (await this._saveReading(key)) || saved;
         else if (this._photos[key]) this._notes[key] = "meter_need";
       }
       if (saved) {
@@ -1126,19 +1148,26 @@ class ValveWatchCard extends HTMLElement {
   }
 
   /** True if the reading was saved. */
-  async _saveReading(key) {
+  async _saveReading(key, confirmed) {
     const u = this._usage;
     const source = key === "heat" ? u : u.water?.meters[key];
     if (!source) return false;
     const last = key === "heat" ? source.reading?.kwh : source.reading?.m3;
-    const value = ValveWatchCard.parseReading(this._inputs[key]);
+    const value = confirmed ?? ValveWatchCard.parseReading(this._inputs[key]);
+    delete this._doubts[key];
     if (value === null) this._notes[key] = "meter_bad";
     else if (last !== undefined && value < last) this._notes[key] = "meter_low";
     else {
       try {
-        await this._hass.callService("number", "set_value", { entity_id: source.reading_entity, value });
+        const answer = await this._hass.callWS({ type: "valve_watch/save_reading", meter: key, value, confirmed: confirmed !== undefined });
+        if (!answer.saved) {
+          delete this._notes[key];
+          this._doubts[key] = { ...answer.doubt, value };
+          return false;
+        }
       } catch (err) {
-        return false; // Home Assistant shows the reason itself, the typed value stays
+        this._notes[key] = "meter_failed"; // the typed value stays
+        return false;
       }
       this._inputs[key] = "";
       this._notes[key] = "meter_saved";
@@ -1423,6 +1452,7 @@ class ValveWatchCard extends HTMLElement {
     on(".u-meters", () => {
       this._meters = true;
       this._notes = {};
+      this._doubts = {};
       this._render();
       this._loadUsage();
     });
@@ -1481,6 +1511,7 @@ class ValveWatchCard extends HTMLElement {
         this._view = btn.dataset.view;
         this._sortMenu = false;
         this._notes = {};
+        this._doubts = {};
         this._render();
         if (this._view !== "now") this._loadUsage();
       })
@@ -1494,7 +1525,11 @@ class ValveWatchCard extends HTMLElement {
     root.querySelectorAll(".u-meter").forEach((field) => {
       const key = field.dataset.meter;
       const input = field.querySelector("input");
-      input.addEventListener("input", () => (this._inputs[key] = input.value));
+      input.addEventListener("input", () => {
+        this._inputs[key] = input.value;
+        delete this._doubts[key]; // another value, the question no longer fits
+        root.querySelector(`.u-doubt[data-meter="${key}"]`)?.remove();
+      });
       input.addEventListener("keydown", (ev) => {
         if (ev.key !== "Enter") return;
         input.blur();
@@ -1512,6 +1547,9 @@ class ValveWatchCard extends HTMLElement {
         });
       });
     });
+    root.querySelectorAll(".u-doubt button").forEach((btn) =>
+      btn.addEventListener("click", () => this._saveAll({ key: btn.closest(".u-doubt").dataset.meter, value: Number(btn.dataset.value) }))
+    );
     on(".u-save", () => {
       root.activeElement?.blur?.();
       this._saveAll();

@@ -44,6 +44,7 @@ from .const import (
 from .coordinator import ValveWatchCoordinator
 from .entity import hub_fields
 from .photos import PhotosView, PhotoUploadView
+from .forecast import WATER_METERS
 from .report import build_reminder, build_report, forecast_due
 from .resource import async_add_resource, async_remove_resource
 
@@ -108,6 +109,36 @@ def ws_readings(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
         connection.send_error(msg["id"], "not_loaded", "Valve Watch is not set up")
         return
     connection.send_result(msg["id"], {"readings": entries[0].runtime_data.reading_log()})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/save_reading",
+        vol.Required("meter"): vol.In(("heat", *WATER_METERS)),
+        vol.Required("value"): vol.All(vol.Coerce(float), vol.Range(min=0, max=10_000_000)),
+        vol.Optional("confirmed", default=False): bool,
+    }
+)
+@websocket_api.async_response
+async def ws_save_reading(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """A reading typed into the card. A doubtful one is only saved once the user confirmed it."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    if not entries:
+        connection.send_error(msg["id"], "not_loaded", "Valve Watch is not set up")
+        return
+    coordinator = entries[0].runtime_data
+    meter, value = msg["meter"], msg["value"]
+    if meter != "heat" and not coordinator.water_enabled:
+        connection.send_error(msg["id"], "not_found", "Water meters are switched off")
+        return
+    if not msg["confirmed"] and (found := coordinator.reading_doubt(meter, value)):
+        connection.send_result(msg["id"], {"saved": False, "doubt": found})
+        return
+    if meter == "heat":
+        await coordinator.async_add_reading(value, confirmed=True)
+    else:
+        await coordinator.async_add_water_reading(meter, value, confirmed=True)
+    connection.send_result(msg["id"], {"saved": True})
 
 
 @websocket_api.websocket_command(
@@ -218,6 +249,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register_command(hass, ws_usage)
     websocket_api.async_register_command(hass, ws_readings)
     websocket_api.async_register_command(hass, ws_set_view)
+    websocket_api.async_register_command(hass, ws_save_reading)
     http = getattr(hass, "http", None)
     if http is None:
         _LOGGER.debug("HTTP not available, dashboard card not registered")

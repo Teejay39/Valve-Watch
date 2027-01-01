@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.3
+
+- **New:** A meter reading that is far higher than the last one is no longer saved straight away. The card asks whether the decimal point is missing, offers the corrected value with one tap, and saves the typed one only if you confirm it.
+- **Changed:** Entering such a value through the number entity is refused with a message. Confirm it on the card instead.
+
 ## 0.7.2
 
 - **New:** The weekly report shows **Target held**: how much of the week each room was close to its target. Rooms under 90 % are named with their largest miss. A warm room only counts if its radiator heated it there; open windows and warming up after a raised target do not count. The data is collected from this update on.

@@ -18,6 +18,9 @@ WINDOW_DAYS = 400  # older readings say little about today
 MIN_HEAT_SHARE = 0.1  # share of a heating year that two readings must cover
 MIN_WATER_DAYS = 30
 WATER_METERS = ("warm", "cold")
+# A typed reading is doubted above: last reading + first number + second number per day since then.
+# Far more than a home uses; a forgotten decimal point overshoots it many times over.
+PLAUSIBLE_RISE = {"heat": (500, 200), "warm": (10, 2), "cold": (10, 2)}
 
 Point = tuple[date, float]
 
@@ -64,6 +67,22 @@ def points(readings: list[dict[str, Any]], key: str, bill_date: date | None, bil
     for reading in readings:
         by_day[date.fromisoformat(reading["ts"][:10])] = float(reading[key])
     return sorted(by_day.items())
+
+
+def doubt(meter: str, value: float, last: Point | None, today: date) -> dict[str, Any] | None:
+    """Why a typed reading looks wrong, None if it is believable or there is nothing to compare with.
+
+    ``suggestion`` is the value with the decimal point put back, if exactly one place fits.
+    """
+    if last is None:
+        return None
+    day, before = last
+    allowance, per_day = PLAUSIBLE_RISE[meter]
+    limit = before + allowance + per_day * max((today - day).days, 0)
+    if value <= limit:
+        return None
+    fits = [shifted for shifted in (round(value / f, 3) for f in (10, 100, 1000)) if before <= shifted <= limit]
+    return {"last": before, "more": round(value - before, 3), "suggestion": fits[0] if len(fits) == 1 else None}
 
 
 def span(values: list[Point]) -> dict[str, Any] | None:

@@ -307,6 +307,9 @@
     }
   },
   "exceptions": {
+    "reading_implausible": {
+      "message": "Der Zählerstand ist viel höher als der letzte. Fehlt das Komma? Stimmt er wirklich, auf der Valve-Watch-Karte unter Zählerstände eintragen und bestätigen."
+    },
     "reading_too_low": {
       "message": "Der Zählerstand ist kleiner als der letzte. Bei einem Tippfehler zuerst den letzten Stand löschen."
     }
