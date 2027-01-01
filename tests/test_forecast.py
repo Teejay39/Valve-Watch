@@ -85,3 +85,15 @@ def test_log_keeps_every_reading_also_deleted_ones():
     old = Ledger()
     old.restore({"readings": [{"ts": NOW.isoformat(), "kwh": 7, "units": {}}]})
     assert old.log == [{"ts": NOW.isoformat(), "meter": "heat", "value": 7, "source": None}]
+
+
+def test_doubt_about_a_typed_reading():
+    last = (date(2026, 12, 23), 232.679)
+    today = date(2027, 1, 1)
+    assert forecast.doubt("cold", 233.984, last, today) is None
+    assert forecast.doubt("cold", 233984, last, today)["suggestion"] == 233.984
+    assert forecast.doubt("cold", 900, last, today)["suggestion"] is None
+    assert forecast.doubt("cold", 233984, None, today) is None
+    heat = (date(2026, 12, 23), 33115.0)
+    assert forecast.doubt("heat", 33420, heat, today) is None
+    assert forecast.doubt("heat", 334205, heat, today)["suggestion"] == 33420.5

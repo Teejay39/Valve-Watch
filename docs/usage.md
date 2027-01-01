@@ -45,7 +45,7 @@ Without meter readings the kWh are a rough estimate.
 
 **What a kWh is.** This sum says how the heat splits between rooms and days, not how many kWh it really was: that depends on the temperature of the heating water. Two readings of your heat meter fix this. The kWh measured between them are shared over the rooms, and the factor found is used until the next reading. Before that a rough factor is used and the card marks the values with ≈.
 
-**Meter readings.** Type the reading on the card after tapping **Meter readings**, or set `number.valve_watch_heat_meter_reading`. A reading lower than the last one is refused; **Delete last meter reading** takes back a typo. If Home Assistant can read your meter, choose its energy sensor under **Configure → Costs and weather** and Valve Watch takes over the reading once a day.
+**Meter readings.** Type the reading on the card after tapping **Meter readings**, or set `number.valve_watch_heat_meter_reading`. A reading lower than the last one is refused; **Delete last meter reading** takes back a typo. A reading far higher than the last one (more than 500 kWh plus 200 kWh per day since then, for water 10 m³ plus 2 m³ per day) is not saved straight away: the card asks whether the decimal point is missing and saves it only after you confirm. The number entity refuses such a value. If Home Assistant can read your meter, choose its energy sensor under **Configure → Costs and weather** and Valve Watch takes over the reading once a day.
 
 **Comparisons.** The current week or month is compared with the same days of the one before, only finished days. *Weather adjusted* divides by the degree days (20 °C inside, days below 15 °C outside).
 

@@ -284,7 +284,18 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         return value
 
     # ------------------------------------------------------------------ meter and consumption
-    async def async_add_reading(self, kwh: float) -> None:
+    def reading_doubt(self, meter: str, value: float) -> dict[str, Any] | None:
+        """Why a typed reading looks wrong, compared with the newest known one."""
+        values = self._points(self.ledger.readings, "kwh", OPT_BILL_HEAT) if meter == "heat" else self._water_points(meter)
+        return forecast.doubt(meter, value, values[-1] if values else None, dt_util.now().date())
+
+    def _refuse_doubtful(self, meter: str, value: float) -> None:
+        if self.reading_doubt(meter, value):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="reading_implausible")
+
+    async def async_add_reading(self, kwh: float, confirmed: bool = False) -> None:
+        if not confirmed:
+            self._refuse_doubtful("heat", kwh)
         await self.async_refresh()  # book everything up to now first
         try:
             self.ledger.add_reading(dt_util.now(), kwh)
@@ -298,7 +309,9 @@ class ValveWatchCoordinator(DataUpdateCoordinator[dict[str, RoomResult]]):
         await self._usage_store.async_save(self.ledger.to_dict())
         self.async_update_listeners()
 
-    async def async_add_water_reading(self, meter: str, m3: float) -> None:
+    async def async_add_water_reading(self, meter: str, m3: float, confirmed: bool = False) -> None:
+        if not confirmed:
+            self._refuse_doubtful(meter, m3)
         try:
             self.ledger.add_water_reading(dt_util.now(), meter, m3)
         except ReadingTooLow as err:

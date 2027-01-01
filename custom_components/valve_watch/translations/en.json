@@ -307,6 +307,9 @@
     }
   },
   "exceptions": {
+    "reading_implausible": {
+      "message": "The reading is far higher than the last one. Is the decimal point missing? If it is right, enter it on the Valve Watch card under Meter readings and confirm."
+    },
     "reading_too_low": {
       "message": "The reading is lower than the last one. If that was a typo, delete the last reading first."
     }
